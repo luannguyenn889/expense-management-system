@@ -1,9 +1,11 @@
 package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.request.WalletCreateRequest;
+import com.expensemanagement.backend.DTO.request.WalletUpdateRequest;
 import com.expensemanagement.backend.DTO.response.WalletResponse;
 import com.expensemanagement.backend.entity.Wallet;
 import com.expensemanagement.backend.exception.DuplicateResourceException;
+import com.expensemanagement.backend.exception.ResourceNotFoundException;
 import com.expensemanagement.backend.exception.UnauthorizedException;
 import com.expensemanagement.backend.repository.WalletRepository;
 import org.springframework.stereotype.Service;
@@ -66,10 +68,36 @@ public class WalletService {
         if (userId == null) {
             throw new UnauthorizedException("Vui lòng đăng nhập để thực hiện chức năng này");
         }
-
         return walletRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId).stream()
                 .map(this::mapToWalletResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public WalletResponse updateWallet(Long userId, Long walletId, WalletUpdateRequest request) {
+        if (userId == null) {
+            throw new UnauthorizedException("Vui lòng đăng nhập để thực hiện chức năng này");
+        }
+
+        Wallet wallet = getWalletForUser(userId, walletId);
+
+        String walletName = request.getWalletName().trim();
+        String walletType = request.getWalletType() == null
+                ? wallet.getWalletType()
+                : request.getWalletType().trim().toUpperCase();
+        if (walletRepository.existsByUserIdAndWalletNameIgnoreCaseAndWalletTypeAndWalletIdNot(
+                userId, walletName, walletType, walletId)) {
+            throw new DuplicateResourceException("Ví có cùng tên và loại đã tồn tại trong tài khoản của bạn");
+        }
+
+        wallet.setWalletName(walletName);
+        wallet.setWalletType(walletType);
+        return mapToWalletResponse(walletRepository.save(wallet));
+    }
+
+    private Wallet getWalletForUser(Long userId, Long walletId) {
+        return walletRepository.findByWalletIdAndUserId(walletId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ví với ID: " + walletId));
     }
 
     private WalletResponse mapToWalletResponse(Wallet wallet) {

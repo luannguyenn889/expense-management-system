@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.controller;
 
 import com.expensemanagement.backend.DTO.request.WalletCreateRequest;
+import com.expensemanagement.backend.DTO.request.WalletUpdateRequest;
 import com.expensemanagement.backend.DTO.response.ApiResponse;
 import com.expensemanagement.backend.DTO.response.WalletResponse;
 import com.expensemanagement.backend.service.WalletService;
@@ -39,4 +40,14 @@ public class WalletController {
         List<WalletResponse> wallets = walletService.getWalletsByUser(currentUserId);
         return ResponseEntity.ok(ApiResponse.success(wallets));
     }
+
+    @PutMapping("/{walletId}")
+    public ResponseEntity<ApiResponse<WalletResponse>> updateWallet(
+            @PathVariable Long walletId,
+            @Valid @RequestBody WalletUpdateRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        WalletResponse response = walletService.updateWallet(currentUserId, walletId, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
 }

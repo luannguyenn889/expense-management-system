@@ -31,7 +31,9 @@ export class Dashboard implements OnInit {
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal('');
   protected readonly totalBalance = computed(() =>
-    this.wallets().reduce((total, wallet) => total + wallet.balance, 0),
+    this.wallets()
+      .filter((wallet) => wallet.isActive !== false)
+      .reduce((total, wallet) => total + wallet.balance, 0),
   );
   protected readonly activeWalletCount = computed(
     () => this.wallets().filter((wallet) => wallet.isActive !== false).length,

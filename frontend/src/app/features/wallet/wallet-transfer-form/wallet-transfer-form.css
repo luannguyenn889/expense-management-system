@@ -1,16 +1,16 @@
 .transfer-card {
-  padding: 24px;
-  border: 1px solid #e5ece5;
-  border-radius: 16px;
+  padding: 26px;
+  border: 1px solid #ebedf3;
+  border-radius: 13px;
   background: #fff;
-  box-shadow: 0 12px 35px rgb(34 67 46 / 5%);
+  box-shadow: 0 4px 14px rgb(40 51 77 / 3%);
 }
 
 .section-heading {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .section-icon {
@@ -19,57 +19,58 @@
   height: 40px;
   place-items: center;
   border-radius: 12px;
-  background: #ecfdf5;
-  color: #20754b;
-  font-size: 22px;
+  background: #edf3ff;
+  color: #2864e8;
+  font-size: 21px;
 }
 
 .section-heading h2 {
   margin: 0;
   font: 700 16px 'Be Vietnam Pro', sans-serif;
+  color: #1b2435;
 }
 
 .section-heading p {
   margin: 4px 0 0;
-  color: #7a8980;
+  color: #748096;
   font-size: 12px;
 }
 
 .empty-transfer-hint {
   margin: 0;
   padding: 12px;
-  border-radius: 10px;
-  background: #f6f8f6;
-  color: #6b7b72;
+  border-radius: 9px;
+  background: #f7f8fc;
+  color: #748096;
   font-size: 13px;
 }
 
 .transfer-feedback {
   margin: 0 0 14px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
 }
 
 .feedback-success {
-  border: 1px solid #bbf7d0;
-  background: #f0fdf4;
-  color: #166534;
+  border: 1px solid #bce8d7;
+  background: #e9f8f2;
+  color: #147a57;
 }
 
 .feedback-error {
-  border: 1px solid #fecaca;
-  background: #fef2f2;
-  color: #b91c1c;
+  border: 1px solid #f2d5d2;
+  background: #fff7f6;
+  color: #a43832;
 }
 
 .field {
   display: grid;
-  gap: 6px;
-  margin-bottom: 14px;
-  color: #34463b;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: #344056;
   font-size: 13px;
   font-weight: 600;
 }
@@ -77,13 +78,20 @@
 .field input,
 .field select {
   width: 100%;
-  height: 42px;
+  height: 44px;
   padding: 0 12px;
-  border: 1px solid #dfe7df;
+  border: 1px solid #dfe4ee;
   border-radius: 8px;
+  outline: none;
   background: #fff;
-  color: #17241f;
+  color: #1b2435;
   font-size: 13px;
+}
+
+.field input:focus,
+.field select:focus {
+  border-color: #2864e8;
+  box-shadow: 0 0 0 3px rgb(40 100 232 / 12%);
 }
 
 .amount-input {
@@ -99,12 +107,12 @@
   top: 50%;
   right: 12px;
   transform: translateY(-50%);
-  color: #7a8980;
+  color: #748096;
   font-size: 11px;
 }
 
 .balance-hint {
-  color: #20754b;
+  color: #2864e8;
   font-size: 11px;
   font-weight: 600;
 }
@@ -121,14 +129,19 @@
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 44px;
+  min-height: 46px;
   border: 0;
   border-radius: 8px;
-  background: #20754b;
+  background: #2864e8;
+  box-shadow: 0 4px 10px rgb(40 100 232 / 16%);
   color: #fff;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.transfer-submit-btn:hover:not(:disabled) {
+  background: #1d55d8;
 }
 
 .transfer-submit-btn:disabled {
@@ -139,7 +152,7 @@
 .transfer-dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(15 23 42 / 45%);
+  background: rgb(27 36 53 / 45%);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -149,22 +162,23 @@
 .transfer-confirm-dialog {
   width: min(420px, 100%);
   padding: 24px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: #fff;
-  box-shadow: 0 20px 50px rgb(0 0 0 / 20%);
+  box-shadow: 0 20px 50px rgb(27 36 53 / 18%);
 }
 
 .transfer-confirm-dialog h3 {
   margin: 0 0 14px;
   font: 700 18px 'Be Vietnam Pro', sans-serif;
+  color: #1b2435;
 }
 
 .confirm-summary {
   display: grid;
   gap: 10px;
   padding: 14px;
-  border-radius: 12px;
-  background: #f8faf8;
+  border-radius: 10px;
+  background: #f7f8fc;
   margin-bottom: 18px;
 }
 
@@ -176,11 +190,11 @@
 }
 
 .confirm-row span {
-  color: #6b7b72;
+  color: #748096;
 }
 
 .confirm-amount {
-  color: #20754b;
+  color: #2864e8;
 }
 
 .confirm-actions {
@@ -200,13 +214,17 @@
 }
 
 .confirm-cancel-btn {
-  border: 1px solid #d5e0d7;
+  border: 1px solid #dfe4ee;
   background: #fff;
-  color: #283a2f;
+  color: #344056;
 }
 
 .confirm-submit-btn {
   border: 0;
-  background: #20754b;
+  background: #2864e8;
   color: #fff;
+}
+
+.confirm-submit-btn:hover:not(:disabled) {
+  background: #1d55d8;
 }

@@ -161,4 +161,68 @@ describe('CategoryList Component', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Lỗi mạng');
   });
+
+  it('should filter categories by search keyword', () => {
+    const { fixture } = setup(false);
+    const el = fixture.nativeElement as HTMLElement;
+
+    const searchInput = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    searchInput.value = 'Thưởng';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const items = el.querySelectorAll('.category-item');
+    expect(items.length).toBe(1);
+    expect(items[0].textContent).toContain('Thưởng dự án');
+  });
+
+  it('should show validation error when submitting blank category name', () => {
+    const { fixture, categoryService } = setup(false);
+    const el = fixture.nativeElement as HTMLElement;
+
+    const form = el.querySelector<HTMLFormElement>('aside form')!;
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(categoryService.createCategory).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Tên danh mục không được để trống');
+  });
+
+  it('should allow ADMIN to create a shared category when isShared is checked', () => {
+    const { fixture, categoryService } = setup(true);
+    const el = fixture.nativeElement as HTMLElement;
+
+    const nameInput = el.querySelector<HTMLInputElement>('#category-name')!;
+    nameInput.value = 'Bảo hiểm';
+    nameInput.dispatchEvent(new Event('input'));
+
+    const sharedCheckbox = el.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    sharedCheckbox.click();
+    fixture.detectChanges();
+
+    const form = el.querySelector<HTMLFormElement>('aside form')!;
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(categoryService.createCategory).toHaveBeenCalledWith({
+      categoryName: 'Bảo hiểm',
+      categoryType: 'EXPENSE',
+      isShared: true,
+    });
+  });
+
+  it('should show error banner when deleting a category fails', () => {
+    const { fixture, categoryService } = setup(false);
+    categoryService.deleteCategory.mockReturnValue(
+      throwError(() => new Error('Danh mục đang được sử dụng')),
+    );
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('button[aria-label="Xóa danh mục Ăn trưa"]')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('.danger-btn')!.click();
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Danh mục đang được sử dụng');
+  });
 });

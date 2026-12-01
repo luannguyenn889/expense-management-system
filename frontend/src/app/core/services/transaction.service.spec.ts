@@ -160,4 +160,63 @@ describe('TransactionService', () => {
 
     expect(result).toEqual(mockTx);
   });
+
+  it('should fetch single transaction by id', () => {
+    const mockTx: Transaction = {
+      transactionId: 15,
+      walletId: 1,
+      walletName: 'Ví Chính',
+      destinationWalletId: null,
+      destinationWalletName: null,
+      categoryId: 3,
+      categoryName: 'Ăn uống',
+      transactionType: 'EXPENSE',
+      amount: 120000,
+      transactionDate: '2026-12-01T12:00:00',
+      note: 'Chi tiết',
+    };
+
+    let result: Transaction | undefined;
+    transactionService.getTransactionById(15).subscribe((data) => {
+      result = data;
+    });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/transactions/15`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ code: 200, message: 'Success', data: mockTx });
+
+    expect(result).toEqual(mockTx);
+  });
+
+  it('should fetch transactions without query params when filter is omitted', () => {
+    let result: TransactionPageResponse | undefined;
+    transactionService.getTransactions().subscribe((data) => {
+      result = data;
+    });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/transactions`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys().length).toBe(0);
+    req.flush({
+      code: 200,
+      message: 'Success',
+      data: { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 },
+    });
+
+    expect(result?.items).toEqual([]);
+  });
+
+  it('should throw error when deposit returns null data', () => {
+    let caughtError: Error | undefined;
+    transactionService.depositToWallet({ walletId: 1, amount: 100000 }).subscribe({
+      error: (err: Error) => {
+        caughtError = err;
+      },
+    });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/transactions/deposit`);
+    req.flush({ code: 400, message: 'Ví đã ngừng hoạt động', data: null });
+
+    expect(caughtError?.message).toBe('Ví đã ngừng hoạt động');
+  });
 });

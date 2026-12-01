@@ -107,6 +107,40 @@
         }
       </label>
 
+      <label class="profile-field" for="profile-email">
+        <span>Email</span>
+        <input
+          id="profile-email"
+          formControlName="email"
+          type="email"
+          autocomplete="email"
+          placeholder="email@example.com"
+          [attr.aria-invalid]="
+            profileForm.controls.email.invalid && profileForm.controls.email.touched
+          "
+        />
+        @if (
+          profileForm.controls.email.touched &&
+          profileForm.controls.email.hasError('required')
+        ) {
+          <small class="profile-field-error">Vui lòng nhập email.</small>
+        } @else if (
+          profileForm.controls.email.touched &&
+          profileForm.controls.email.hasError('email')
+        ) {
+          <small class="profile-field-error">Email không đúng định dạng.</small>
+        } @else if (
+          profileForm.controls.email.touched &&
+          profileForm.controls.email.hasError('maxlength')
+        ) {
+          <small class="profile-field-error">Email không được vượt quá 255 ký tự.</small>
+        }
+      </label>
+
+      @if (errorMessage()) {
+        <p class="profile-field-error" role="alert">{{ errorMessage() }}</p>
+      }
+
       <p class="profile-backend-note">
         <span class="material-symbols-outlined" aria-hidden="true">info</span>
         Thay đổi hiện được lưu tạm trong phiên trình duyệt này. Đồng bộ với backend sẽ được bổ sung

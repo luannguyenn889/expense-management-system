@@ -1,14 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
+import { of } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { Profile } from './profile';
 
 describe('Profile', () => {
   it('should save profile details locally and show a success message', async () => {
-    const profile = { fullName: 'Nguyễn Văn A', username: 'vana' };
+    const profile = { fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' };
     const authService = {
       profile: () => profile,
-      updateProfileLocally: (updated: typeof profile) => Object.assign(profile, updated),
+      updateProfile: (updated: typeof profile) => {
+        Object.assign(profile, updated);
+        return of(updated);
+      },
     };
     await TestBed.configureTestingModule({
       imports: [Profile],
@@ -19,23 +23,30 @@ describe('Profile', () => {
     fixture.detectChanges();
     const fullName = fixture.nativeElement.querySelector('#profile-full-name') as HTMLInputElement;
     const username = fixture.nativeElement.querySelector('#profile-username') as HTMLInputElement;
+    const email = fixture.nativeElement.querySelector('#profile-email') as HTMLInputElement;
     fullName.value = '  Nguyễn An  ';
     fullName.dispatchEvent(new Event('input'));
     username.value = '  nguyenan  ';
     username.dispatchEvent(new Event('input'));
+    email.value = '  NguyenAn@Example.com  ';
+    email.dispatchEvent(new Event('input'));
     fixture.nativeElement.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     );
     fixture.detectChanges();
 
-    expect(profile).toEqual({ fullName: 'Nguyễn An', username: 'nguyenan' });
-    expect(fixture.nativeElement.textContent).toContain('Đã cập nhật thông tin trên giao diện');
+    expect(profile).toEqual({
+      fullName: 'Nguyễn An',
+      username: 'nguyenan',
+      email: 'nguyenan@example.com',
+    });
+    expect(fixture.nativeElement.textContent).toContain('Cập nhật thông tin tài khoản thành công.');
   });
 
   it('should discard unsaved profile edits when canceled', async () => {
     const authService = {
-      profile: () => ({ fullName: 'Nguyễn Văn A', username: 'vana' }),
-      updateProfileLocally: () => {
+      profile: () => ({ fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' }),
+      updateProfile: () => {
         throw new Error('Cancel must not save profile data');
       },
     };
@@ -58,8 +69,8 @@ describe('Profile', () => {
 
   it('should switch between account details and password change forms', async () => {
     const authService = {
-      profile: () => ({ fullName: 'Nguyễn Văn A', username: 'vana' }),
-      updateProfileLocally: () => undefined,
+      profile: () => ({ fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' }),
+      updateProfile: () => of({ fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' }),
     };
     await TestBed.configureTestingModule({
       imports: [Profile],
@@ -87,8 +98,8 @@ describe('Profile', () => {
 
   it('should validate the new password and matching confirmation without changing it', async () => {
     const authService = {
-      profile: () => ({ fullName: 'Nguyễn Văn A', username: 'vana' }),
-      updateProfileLocally: () => undefined,
+      profile: () => ({ fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' }),
+      updateProfile: () => of({ fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' }),
     };
     await TestBed.configureTestingModule({
       imports: [Profile],

@@ -513,6 +513,7 @@ class UserServiceTest {
         UserUpdateRequest request = UserUpdateRequest.builder()
                 .username(" NewName ")
                 .fullName("Tên mới")
+                .email(" new@example.com ")
                 .build();
         when(userRepository.findById(12L)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
@@ -521,7 +522,9 @@ class UserServiceTest {
 
         assertThat(response.getUsername()).isEqualTo("newname");
         assertThat(response.getFullName()).isEqualTo("Tên mới");
+        assertThat(response.getEmail()).isEqualTo("new@example.com");
         verify(userRepository).existsByUsernameIgnoreCaseAndUserIdNot("newname", 12L);
+        verify(userRepository).existsByEmailIgnoreCaseAndUserIdNot("new@example.com", 12L);
     }
 
     @Test

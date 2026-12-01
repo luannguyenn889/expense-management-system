@@ -36,12 +36,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (StringUtils.hasText(token) && tokenProvider.validateToken(token)) {
             Long userId = tokenProvider.getUserIdFromToken(token);
+            String role = tokenProvider.getRoleFromToken(token);
+            String authority = "ADMIN".equals(role) ? "ROLE_ADMIN" : "ROLE_USER";
 
             // Gán Principal là userId để SecurityUtils.getCurrentUserId() lấy được
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                     userId,
                     null,
-                    Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"))
+                    Collections.singletonList(new SimpleGrantedAuthority(authority))
             );
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 

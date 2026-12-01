@@ -56,13 +56,15 @@ public class AuthService {
             throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
         }
 
-        String token = jwtTokenProvider.generateToken(user.getUserId());
+        String role = user.getNormalizedRole();
+        String token = jwtTokenProvider.generateToken(user.getUserId(), role);
 
         UserResponse userResponse = UserResponse.builder()
                 .userId(user.getUserId())
                 .username(user.getUsername())
                 .fullName(user.getFullName())
                 .email(user.getEmail())
+                .role(role)
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
                 .build();
@@ -116,13 +118,15 @@ public class AuthService {
                     return userRepository.save(newUser);
                 });
 
-        String token = jwtTokenProvider.generateToken(user.getUserId());
+        String role = user.getNormalizedRole();
+        String token = jwtTokenProvider.generateToken(user.getUserId(), role);
 
         UserResponse userResponse = UserResponse.builder()
                 .userId(user.getUserId())
                 .username(user.getUsername())
                 .fullName(user.getFullName())
                 .email(user.getEmail())
+                .role(role)
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
                 .build();

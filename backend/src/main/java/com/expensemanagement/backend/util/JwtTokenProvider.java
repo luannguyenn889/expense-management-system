@@ -30,11 +30,17 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(Long userId) {
+        return generateToken(userId, "USER");
+    }
+
+    public String generateToken(Long userId, String role) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expirationTime);
+        String normalizedRole = "ADMIN".equalsIgnoreCase(role) ? "ADMIN" : "USER";
 
         return Jwts.builder()
                 .subject(String.valueOf(userId))
+                .claim("role", normalizedRole)
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(key)
@@ -49,6 +55,16 @@ public class JwtTokenProvider {
                 .getPayload();
 
         return Long.parseLong(claims.getSubject());
+    }
+
+    public String getRoleFromToken(String token) {
+        Claims claims = Jwts.parser()
+                .verifyWith(key)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+
+        return "ADMIN".equalsIgnoreCase(claims.get("role", String.class)) ? "ADMIN" : "USER";
     }
 
     public boolean validateToken(String token) {

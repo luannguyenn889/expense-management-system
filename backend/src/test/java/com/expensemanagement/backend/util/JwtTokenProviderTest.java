@@ -33,6 +33,16 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    @DisplayName("Token ADMIN giữ đúng quyền và token cũ mặc định về USER")
+    void generateToken_withRole_shouldReturnNormalizedRole() {
+        String adminToken = jwtTokenProvider.generateToken(123L, "admin");
+        String defaultToken = jwtTokenProvider.generateToken(124L);
+
+        assertThat(jwtTokenProvider.getRoleFromToken(adminToken)).isEqualTo("ADMIN");
+        assertThat(jwtTokenProvider.getRoleFromToken(defaultToken)).isEqualTo("USER");
+    }
+
+    @Test
     @DisplayName("Validate token hợp lệ trả về true")
     void validateToken_withValidToken_shouldReturnTrue() {
         // Arrange

@@ -1,0 +1,144 @@
+<section class="transfer-card" aria-labelledby="wallet-transfer-title">
+  <div class="section-heading">
+    <span class="section-icon material-symbols-outlined" aria-hidden="true">swap_horiz</span>
+    <div>
+      <h2 id="wallet-transfer-title">Chuyển tiền giữa các ví</h2>
+      <p>Điều chuyển số dư nội bộ tức thì</p>
+    </div>
+  </div>
+
+  @if (activeWallets().length < 2) {
+    <p class="empty-transfer-hint">
+      Cần ít nhất 2 ví đang hoạt động để thực hiện chuyển tiền nội bộ.
+    </p>
+  } @else {
+    @if (feedback(); as msg) {
+      <p
+        class="transfer-feedback"
+        [class.feedback-success]="msg.type === 'success'"
+        [class.feedback-error]="msg.type === 'error'"
+        role="status"
+      >
+        {{ msg.message }}
+      </p>
+    }
+
+    @if (validationError()) {
+      <p class="transfer-feedback feedback-error" role="alert">{{ validationError() }}</p>
+    }
+
+    <form [formGroup]="transferForm" (ngSubmit)="requestConfirmation()">
+      <label class="field">
+        <span>Ví nguồn</span>
+        <select formControlName="sourceWalletId" (change)="onSourceWalletChange($event)">
+          <option [ngValue]="null">-- Chọn ví nguồn --</option>
+          @for (wallet of activeWallets(); track wallet.walletId) {
+            <option [ngValue]="wallet.walletId">
+              {{ wallet.walletName }} ({{ wallet.balance | currencyVnd }})
+            </option>
+          }
+        </select>
+        @if (selectedSourceWallet(); as source) {
+          <small class="balance-hint">Khả dụng: {{ source.balance | currencyVnd }}</small>
+        }
+      </label>
+
+      <label class="field">
+        <span>Ví đích</span>
+        <select formControlName="destinationWalletId">
+          <option [ngValue]="null">-- Chọn ví đích --</option>
+          @for (wallet of destinationOptions(); track wallet.walletId) {
+            <option [ngValue]="wallet.walletId">
+              {{ wallet.walletName }} ({{ wallet.balance | currencyVnd }})
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Số tiền chuyển</span>
+        <div class="amount-input">
+          <input
+            type="text"
+            inputmode="numeric"
+            placeholder="0"
+            [value]="amountDisplay()"
+            (input)="onAmountInput($event)"
+          />
+          <span>VND</span>
+        </div>
+        @if (transferForm.controls.amount.touched && transferForm.controls.amount.invalid) {
+          <span class="field-error">Vui lòng nhập số tiền hợp lệ lớn hơn 0.</span>
+        }
+      </label>
+
+      <label class="field">
+        <span>Ghi chú (tùy chọn)</span>
+        <input
+          type="text"
+          formControlName="note"
+          placeholder="Ví dụ: Chuyển tiền sang ví tiết kiệm"
+        />
+      </label>
+
+      <button class="transfer-submit-btn" type="submit" [disabled]="isSubmitting()">
+        <span class="material-symbols-outlined" aria-hidden="true">send</span>
+        <span>Chuyển tiền</span>
+      </button>
+    </form>
+  }
+
+  @if (showConfirmDialog()) {
+    <div class="transfer-dialog-backdrop" (click)="cancelConfirmation()">
+      <section
+        class="transfer-confirm-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="transfer-confirm-title"
+        (click)="$event.stopPropagation()"
+      >
+        <h3 id="transfer-confirm-title">Xác nhận chuyển tiền</h3>
+        <div class="confirm-summary">
+          <div class="confirm-row">
+            <span>Từ ví</span>
+            <strong>{{ getWalletName(transferForm.controls.sourceWalletId.value) }}</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Đến ví</span>
+            <strong>{{ getWalletName(transferForm.controls.destinationWalletId.value) }}</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Số tiền</span>
+            <strong class="confirm-amount">
+              {{ transferForm.controls.amount.value || 0 | currencyVnd }}
+            </strong>
+          </div>
+          @if (transferForm.controls.note.value.trim()) {
+            <div class="confirm-row">
+              <span>Ghi chú</span>
+              <strong>{{ transferForm.controls.note.value.trim() }}</strong>
+            </div>
+          }
+        </div>
+        <div class="confirm-actions">
+          <button
+            type="button"
+            class="confirm-cancel-btn"
+            [disabled]="isSubmitting()"
+            (click)="cancelConfirmation()"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            class="confirm-submit-btn"
+            [disabled]="isSubmitting()"
+            (click)="confirmTransfer()"
+          >
+            {{ isSubmitting() ? 'Đang chuyển...' : 'Xác nhận chuyển' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+</section>

@@ -95,7 +95,10 @@
       }
     </section>
 
-    <app-wallet-create-form (walletCreated)="onWalletCreated()" />
+    <div class="wallet-side-column">
+      <app-wallet-create-form (walletCreated)="onWalletCreated()" />
+      <app-wallet-transfer-form [wallets]="wallets()" (transferCompleted)="onTransferCompleted()" />
+    </div>
   </div>
 
   @if (pendingWalletAction(); as pending) {

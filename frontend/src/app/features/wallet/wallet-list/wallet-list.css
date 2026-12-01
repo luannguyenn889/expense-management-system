@@ -109,6 +109,11 @@
   gap: 22px;
 }
 
+.wallet-side-column {
+  display: grid;
+  gap: 20px;
+}
+
 .wallet-panel {
   min-height: 330px;
   padding: 26px;

@@ -1,8 +1,10 @@
 package com.expensemanagement.backend.service;
 
+import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
 import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
+import com.expensemanagement.backend.entity.Category;
 import com.expensemanagement.backend.entity.Transaction;
 import com.expensemanagement.backend.entity.Wallet;
 import com.expensemanagement.backend.exception.ResourceNotFoundException;
@@ -23,6 +25,7 @@ public class TransactionService {
     public static final String TYPE_INCOME = "INCOME";
     public static final String TYPE_EXPENSE = "EXPENSE";
     public static final String TYPE_TRANSFER = "TRANSFER";
+    public static final String DEFAULT_DEPOSIT_CATEGORY_NAME = "Nạp tiền";
 
     private final TransactionRepository transactionRepository;
     private final WalletRepository walletRepository;
@@ -104,6 +107,81 @@ public class TransactionService {
                 .destinationWalletName(savedDestination.getWalletName())
                 .destinationWalletBalance(savedDestination.getBalance())
                 .build();
+    }
+
+    /**
+     * [CNTT46-58] Nạp thêm tiền vào ví đang hoạt động của người dùng hiện tại.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public TransactionResponse depositToWallet(Long userId, WalletDepositRequest request) {
+        requireAuthenticatedUser(userId);
+
+        if (request == null || request.getWalletId() == null) {
+            throw new IllegalArgumentException("Ví nhận tiền không được để trống");
+        }
+
+        BigDecimal amount = validatePositiveAmount(request.getAmount(), "Số tiền nạp phải lớn hơn 0");
+        Wallet wallet = getOwnedActiveWallet(userId, request.getWalletId(), "Ví nhận tiền");
+
+        Category category = resolveDepositCategory(userId, request.getCategoryId());
+
+        BigDecimal newBalance = wallet.getBalance().add(amount);
+        if (newBalance.compareTo(MAX_BALANCE) > 0) {
+            throw new IllegalArgumentException("Số dư ví sau khi nạp không được vượt quá 9.999.999.999.999 đ");
+        }
+
+        wallet.setBalance(newBalance);
+        Wallet savedWallet = walletRepository.save(wallet);
+
+        LocalDateTime transactionDate = request.getTransactionDate() != null
+                ? request.getTransactionDate()
+                : LocalDateTime.now();
+
+        Transaction transaction = Transaction.builder()
+                .walletId(savedWallet.getWalletId())
+                .destinationWalletId(null)
+                .categoryId(category.getCategoryId())
+                .transactionType(TYPE_INCOME)
+                .amount(amount)
+                .transactionDate(transactionDate)
+                .note(normalizeNote(request.getNote(), "Nạp tiền vào ví"))
+                .build();
+
+        Transaction savedTransaction = transactionRepository.save(transaction);
+        return mapToTransactionResponse(savedTransaction, savedWallet.getWalletName(), null, category.getCategoryName());
+    }
+
+    protected Category resolveDepositCategory(Long userId, Long categoryId) {
+        if (categoryId != null) {
+            return getValidCategoryForTransaction(userId, categoryId, TYPE_INCOME);
+        }
+
+        return categoryRepository
+                .findFirstByUserIdIsNullAndCategoryNameIgnoreCaseAndCategoryTypeAndIsActiveTrue(
+                        DEFAULT_DEPOSIT_CATEGORY_NAME,
+                        TYPE_INCOME
+                )
+                .orElseGet(() -> categoryRepository.save(Category.builder()
+                        .userId(null)
+                        .categoryName(DEFAULT_DEPOSIT_CATEGORY_NAME)
+                        .categoryType(TYPE_INCOME)
+                        .isActive(true)
+                        .build()));
+    }
+
+    protected Category getValidCategoryForTransaction(Long userId, Long categoryId, String expectedType) {
+        Category category = categoryRepository.findByCategoryIdAndIsActiveTrue(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Danh mục không tồn tại hoặc đã ngừng sử dụng"));
+
+        if (category.getUserId() != null && !userId.equals(category.getUserId())) {
+            throw new UnauthorizedException("Bạn không có quyền sử dụng danh mục này");
+        }
+
+        if (!expectedType.equalsIgnoreCase(category.getCategoryType())) {
+            throw new IllegalArgumentException("Loại danh mục không phù hợp với loại giao dịch " + expectedType);
+        }
+
+        return category;
     }
 
     protected void requireAuthenticatedUser(Long userId) {

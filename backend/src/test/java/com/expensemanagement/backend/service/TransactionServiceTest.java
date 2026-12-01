@@ -1,7 +1,10 @@
 package com.expensemanagement.backend.service;
 
+import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
+import com.expensemanagement.backend.DTO.response.TransactionResponse;
 import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
+import com.expensemanagement.backend.entity.Category;
 import com.expensemanagement.backend.entity.Transaction;
 import com.expensemanagement.backend.entity.Wallet;
 import com.expensemanagement.backend.exception.ResourceNotFoundException;
@@ -252,6 +255,139 @@ class TransactionServiceTest {
 
         // 2. Act & 3. Assert (When & Then)
         assertThatThrownBy(() -> transactionService.transferBetweenWallets(1L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("vượt quá");
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Nạp tiền vào ví không truyền categoryId -> Dùng danh mục mặc định 'Nạp tiền' và tăng số dư")
+    void depositToWallet_withoutCategoryId_shouldUseDefaultDepositCategoryAndIncreaseBalance() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L)
+                .userId(userId)
+                .walletName("Ví Chính")
+                .balance(new BigDecimal("200000.00"))
+                .isActive(true)
+                .build();
+        Category defaultCategory = Category.builder()
+                .categoryId(5L)
+                .userId(null)
+                .categoryName("Nạp tiền")
+                .categoryType("INCOME")
+                .isActive(true)
+                .build();
+        WalletDepositRequest request = WalletDepositRequest.builder()
+                .walletId(10L)
+                .amount(new BigDecimal("500000.00"))
+                .note("Nạp lương tháng 12")
+                .build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findFirstByUserIdIsNullAndCategoryNameIgnoreCaseAndCategoryTypeAndIsActiveTrue("Nạp tiền", "INCOME"))
+                .thenReturn(Optional.of(defaultCategory));
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> {
+            Transaction tx = invocation.getArgument(0);
+            tx.setTransactionId(101L);
+            return tx;
+        });
+
+        // 2. Act (When)
+        TransactionResponse response = transactionService.depositToWallet(userId, request);
+
+        // 3. Assert (Then)
+        assertThat(response.getTransactionId()).isEqualTo(101L);
+        assertThat(response.getTransactionType()).isEqualTo("INCOME");
+        assertThat(response.getCategoryId()).isEqualTo(5L);
+        assertThat(response.getCategoryName()).isEqualTo("Nạp tiền");
+        assertThat(response.getAmount()).isEqualByComparingTo("500000.00");
+        assertThat(wallet.getBalance()).isEqualByComparingTo("700000.00");
+        verify(walletRepository, times(1)).save(wallet);
+    }
+
+    @Test
+    @DisplayName("Nạp tiền với categoryId loại EXPENSE -> Ném IllegalArgumentException")
+    void depositToWallet_withExpenseCategory_shouldThrowIllegalArgumentException() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(userId).walletName("Ví Chính").balance(BigDecimal.ZERO).isActive(true).build();
+        Category expenseCategory = Category.builder()
+                .categoryId(8L).userId(userId).categoryName("Ăn uống").categoryType("EXPENSE").isActive(true).build();
+        WalletDepositRequest request = WalletDepositRequest.builder()
+                .walletId(10L)
+                .amount(new BigDecimal("100000.00"))
+                .categoryId(8L)
+                .build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(8L)).thenReturn(Optional.of(expenseCategory));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.depositToWallet(userId, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Loại danh mục không phù hợp");
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Nạp tiền vào ví đã ngừng hoạt động -> Ném IllegalArgumentException")
+    void depositToWallet_whenWalletInactive_shouldThrowIllegalArgumentException() {
+        // 1. Arrange (Given)
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(1L).walletName("Ví Cũ").balance(BigDecimal.ZERO).isActive(false).build();
+        WalletDepositRequest request = WalletDepositRequest.builder()
+                .walletId(10L)
+                .amount(new BigDecimal("100000.00"))
+                .build();
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.depositToWallet(1L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ngừng hoạt động");
+    }
+
+    @Test
+    @DisplayName("Nạp tiền vào ví của user khác -> Ném UnauthorizedException")
+    void depositToWallet_whenWalletNotOwned_shouldThrowUnauthorizedException() {
+        // 1. Arrange (Given)
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(2L).walletName("Ví Người Khác").balance(BigDecimal.ZERO).isActive(true).build();
+        WalletDepositRequest request = WalletDepositRequest.builder()
+                .walletId(10L)
+                .amount(new BigDecimal("100000.00"))
+                .build();
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.depositToWallet(1L, request))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    @DisplayName("Nạp tiền làm vượt hạn mức tối đa ví -> Ném IllegalArgumentException")
+    void depositToWallet_whenExceedsMaxBalance_shouldThrowIllegalArgumentException() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(userId).walletName("Ví Chính").balance(TransactionService.MAX_BALANCE).isActive(true).build();
+        Category defaultCategory = Category.builder()
+                .categoryId(5L).userId(null).categoryName("Nạp tiền").categoryType("INCOME").isActive(true).build();
+        WalletDepositRequest request = WalletDepositRequest.builder()
+                .walletId(10L)
+                .amount(new BigDecimal("100.00"))
+                .build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findFirstByUserIdIsNullAndCategoryNameIgnoreCaseAndCategoryTypeAndIsActiveTrue("Nạp tiền", "INCOME"))
+                .thenReturn(Optional.of(defaultCategory));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.depositToWallet(userId, request))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("vượt quá");
         verify(transactionRepository, never()).save(any());

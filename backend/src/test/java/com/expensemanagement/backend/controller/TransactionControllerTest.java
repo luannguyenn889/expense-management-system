@@ -1,5 +1,6 @@
 package com.expensemanagement.backend.controller;
 
+import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
 import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
@@ -151,5 +152,61 @@ class TransactionControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/transactions/deposit hợp lệ kèm JWT -> Trả về HTTP 201 Created")
+    void depositToWallet_withValidRequestAndToken_shouldReturn201Created() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        WalletDepositRequest request = WalletDepositRequest.builder()
+                .walletId(10L)
+                .amount(new BigDecimal("350000.00"))
+                .note("Nạp tiền test")
+                .build();
+
+        TransactionResponse mockResponse = TransactionResponse.builder()
+                .transactionId(105L)
+                .walletId(10L)
+                .walletName("Ví Chính")
+                .categoryId(5L)
+                .categoryName("Nạp tiền")
+                .transactionType("INCOME")
+                .amount(new BigDecimal("350000.00"))
+                .note("Nạp tiền test")
+                .build();
+
+        when(transactionService.depositToWallet(eq(userId), any(WalletDepositRequest.class)))
+                .thenReturn(mockResponse);
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(post("/api/v1/transactions/deposit")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(201))
+                .andExpect(jsonPath("$.data.transactionId").value(105))
+                .andExpect(jsonPath("$.data.transactionType").value("INCOME"))
+                .andExpect(jsonPath("$.data.categoryName").value("Nạp tiền"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/transactions/deposit thiếu walletId -> Trả về HTTP 400 Bad Request")
+    void depositToWallet_withoutWalletId_shouldReturn400BadRequest() throws Exception {
+        // 1. Arrange (Given)
+        String token = jwtTokenProvider.generateToken(1L);
+        WalletDepositRequest request = WalletDepositRequest.builder()
+                .amount(new BigDecimal("100000.00"))
+                .build();
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(post("/api/v1/transactions/deposit")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
     }
 }

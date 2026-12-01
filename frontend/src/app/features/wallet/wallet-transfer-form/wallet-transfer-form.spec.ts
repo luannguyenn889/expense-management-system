@@ -126,4 +126,71 @@ describe('WalletTransferForm Component', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Số dư ví nguồn không đủ');
   });
+
+  it('should show hint when fewer than 2 active wallets exist', () => {
+    const { fixture } = setup();
+    fixture.componentRef.setInput('wallets', [sampleWallets[0], sampleWallets[2]]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'Cần ít nhất 2 ví đang hoạt động để thực hiện chuyển tiền nội bộ.',
+    );
+    expect((fixture.nativeElement as HTMLElement).querySelector('form')).toBeNull();
+  });
+
+  it('should clear destination wallet if user selects the same wallet as source', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+    component['transferForm'].controls.destinationWalletId.setValue(2);
+
+    component['onSourceWalletChange']({ target: { value: '2' } } as unknown as Event);
+    fixture.detectChanges();
+
+    expect(component['transferForm'].controls.destinationWalletId.value).toBeNull();
+  });
+
+  it('should dismiss confirmation dialog when clicking cancel without calling service', () => {
+    const { fixture, transactionService } = setup();
+    const component = fixture.componentInstance;
+
+    component['selectedSourceWalletId'].set(1);
+    component['transferForm'].patchValue({
+      sourceWalletId: 1,
+      destinationWalletId: 2,
+      amount: 100000,
+    });
+    component['requestConfirmation']();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.transfer-confirm-dialog')).not.toBeNull();
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.confirm-cancel-btn')!
+      .click();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.transfer-confirm-dialog')).toBeNull();
+    expect(transactionService.transferBetweenWallets).not.toHaveBeenCalled();
+  });
+
+  it('should format amount input with thousand separators and reject empty amount', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+    const amountInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[inputmode="numeric"]',
+    )!;
+
+    amountInput.value = '250000';
+    amountInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(component['transferForm'].controls.amount.value).toBe(250000);
+    expect(component['amountDisplay']()).toBe('250.000');
+
+    amountInput.value = '';
+    amountInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(component['transferForm'].controls.amount.value).toBeNull();
+    expect(component['amountDisplay']()).toBe('');
+  });
 });

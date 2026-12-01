@@ -102,4 +102,61 @@ describe('CategoryService', () => {
 
     expect(completed).toBe(true);
   });
+
+  it('should fetch all categories without type param when type is omitted', () => {
+    let result: Category[] | undefined;
+    categoryService.getCategories().subscribe((data) => {
+      result = data;
+    });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/categories`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.has('type')).toBe(false);
+    req.flush({ code: 200, message: 'Success', data: [] });
+
+    expect(result).toEqual([]);
+  });
+
+  it('should send isShared flag when creating a shared category', () => {
+    const shared: Category = {
+      categoryId: 20,
+      userId: null,
+      categoryName: 'Y tế',
+      categoryType: 'EXPENSE',
+      isActive: true,
+    };
+
+    let result: Category | undefined;
+    categoryService
+      .createCategory({ categoryName: 'Y tế', categoryType: 'EXPENSE', isShared: true })
+      .subscribe((data) => {
+        result = data;
+      });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/categories`);
+    expect(req.request.body).toEqual({
+      categoryName: 'Y tế',
+      categoryType: 'EXPENSE',
+      isShared: true,
+    });
+    req.flush({ code: 201, message: 'Created', data: shared });
+
+    expect(result).toEqual(shared);
+  });
+
+  it('should throw error when backend returns null data on createCategory', () => {
+    let caughtError: Error | undefined;
+    categoryService
+      .createCategory({ categoryName: 'Trùng', categoryType: 'EXPENSE' })
+      .subscribe({
+        error: (err: Error) => {
+          caughtError = err;
+        },
+      });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/categories`);
+    req.flush({ code: 400, message: 'Danh mục đã tồn tại', data: null });
+
+    expect(caughtError?.message).toBe('Danh mục đã tồn tại');
+  });
 });

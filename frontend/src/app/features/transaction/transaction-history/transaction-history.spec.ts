@@ -198,4 +198,90 @@ describe('TransactionHistory Component', () => {
     const { fixture } = setup(throwError(() => new Error('Không thể kết nối máy chủ')));
     expect(fixture.nativeElement.textContent).toContain('Không thể kết nối máy chủ');
   });
+
+  it('should show validation error when fromDate is after toDate', () => {
+    const { fixture, transactionService } = setup();
+    const component = fixture.componentInstance;
+    const initialCalls = transactionService.getTransactions.mock.calls.length;
+
+    component['filterForm'].patchValue({
+      fromDate: '2026-12-15',
+      toDate: '2026-12-01',
+    });
+    component['onFilterSubmit']();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'Ngày bắt đầu không được sau ngày kết thúc.',
+    );
+    expect(transactionService.getTransactions).toHaveBeenCalledTimes(initialCalls);
+  });
+
+  it('should reset filters and reload page 0', () => {
+    const { fixture, transactionService } = setup();
+    const component = fixture.componentInstance;
+
+    component['filterForm'].patchValue({
+      walletId: 1,
+      keyword: 'Cơm',
+    });
+    component['resetFilters']();
+    fixture.detectChanges();
+
+    expect(component['filterForm'].controls.walletId.value).toBeNull();
+    expect(component['filterForm'].controls.keyword.value).toBe('');
+    expect(transactionService.getTransactions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 0, keyword: undefined, walletId: null }),
+    );
+  });
+
+  it('should navigate between pages when pagination is rendered', () => {
+    const { fixture, transactionService } = setup(
+      of({
+        items: sampleTransactions,
+        page: 0,
+        size: 10,
+        totalElements: 20,
+        totalPages: 2,
+      }),
+    );
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('Trang 1 / 2');
+    const pageButtons = el.querySelectorAll<HTMLButtonElement>('.pagination-bar button');
+    expect(pageButtons[0].disabled).toBe(true);
+    expect(pageButtons[1].disabled).toBe(false);
+
+    pageButtons[1].click();
+    fixture.detectChanges();
+
+    expect(transactionService.getTransactions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1 }),
+    );
+  });
+
+  it('should hide category select when editing a TRANSFER transaction', () => {
+    const { fixture } = setup();
+    const component = fixture.componentInstance;
+
+    component['openEditModal'](sampleTransactions[1]);
+    fixture.detectChanges();
+
+    const modal = (fixture.nativeElement as HTMLElement).querySelector('.modal-card')!;
+    expect(modal.querySelector('select')).toBeNull();
+  });
+
+  it('should show empty state when no transactions match filter', () => {
+    const { fixture } = setup(
+      of({
+        items: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+      }),
+    );
+
+    expect(fixture.nativeElement.textContent).toContain('Chưa có giao dịch phù hợp');
+  });
 });

@@ -378,4 +378,44 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.data.netBalance").value(6000000.00))
                 .andExpect(jsonPath("$.data.categoryBreakdown[0].categoryName").value("Ăn uống"));
     }
+
+    @Test
+    @DisplayName("GET /api/v1/transactions với transactionType sai -> Trả về HTTP 400 Bad Request")
+    void getTransactionHistory_withInvalidType_shouldReturn400BadRequest() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        when(transactionService.getTransactionHistory(eq(userId), any(TransactionFilterRequest.class)))
+                .thenThrow(new IllegalArgumentException("Loại giao dịch không hợp lệ"));
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(get("/api/v1/transactions")
+                        .header("Authorization", "Bearer " + token)
+                        .param("transactionType", "INVALID"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/transactions/{id} không tồn tại -> Trả về HTTP 404 Not Found")
+    void getTransactionById_whenNotFound_shouldReturn404NotFound() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        when(transactionService.getTransactionById(userId, 999L))
+                .thenThrow(new ResourceNotFoundException("Giao dịch không tồn tại"));
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(get("/api/v1/transactions/999")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/transactions/summary thiếu JWT -> Trả về HTTP 403 Forbidden")
+    void getFinancialSummary_withoutToken_shouldReturnForbidden() throws Exception {
+        mockMvc.perform(get("/api/v1/transactions/summary"))
+                .andExpect(status().isForbidden());
+    }
 }

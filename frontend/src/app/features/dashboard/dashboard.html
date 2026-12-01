@@ -88,7 +88,7 @@
         </div>
       } @else {
         <ul class="dashboard-wallet-list">
-          @for (wallet of wallets().slice(0, 4); track wallet.walletId) {
+          @for (wallet of wallets(); track wallet.walletId) {
             <li>
               <span class="wallet-list-icon material-symbols-outlined" aria-hidden="true">
                 {{ walletTypeIcon(wallet.walletType) }}

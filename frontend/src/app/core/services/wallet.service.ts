@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api-response.model';
-import { Wallet, WalletCreateRequest } from '../models/wallet.model';
+import { Wallet, WalletCreateRequest, WalletUpdateRequest } from '../models/wallet.model';
 import { unwrapApiResponse } from '../utils/api-response.util';
 
 export class WalletService {
@@ -22,12 +22,16 @@ export class WalletService {
       .pipe(map(unwrapApiResponse));
   }
 
-  deactivateWallet(walletId: number): Observable<void> {
-    return this.http.patch<void>(`${this.apiUrl}/wallets/${walletId}`, { isActive: false });
+  updateWallet(walletId: number, request: WalletUpdateRequest): Observable<Wallet> {
+    return this.http
+      .put<ApiResponse<Wallet>>(`${this.apiUrl}/wallets/${walletId}`, request)
+      .pipe(map(unwrapApiResponse));
   }
 
-  deleteWallet(walletId: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/wallets/${walletId}`);
+  updateWalletStatus(walletId: number, isActive: boolean): Observable<Wallet> {
+    return this.http
+      .patch<ApiResponse<Wallet>>(`${this.apiUrl}/wallets/${walletId}`, { isActive })
+      .pipe(map(unwrapApiResponse));
   }
 }
 

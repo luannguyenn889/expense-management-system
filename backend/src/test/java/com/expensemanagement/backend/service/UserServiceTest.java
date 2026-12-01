@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.request.UserCreationRequest;
+import com.expensemanagement.backend.DTO.request.UserUpdateRequest;
 import com.expensemanagement.backend.DTO.response.UserResponse;
 import com.expensemanagement.backend.entity.User;
 import com.expensemanagement.backend.exception.DuplicateResourceException;
@@ -498,4 +499,44 @@ class UserServiceTest {
         // 3. Assert (Then)
         assertThat(result).isNull();
     }
+
+    @Test
+    void updateUser_shouldNormalizeUsernameAndUpdateProfileFields() {
+        User user = User.builder()
+                .userId(12L)
+                .username("oldname")
+                .fullName("Tên cũ")
+                .email("user@example.com")
+                .passwordHash("encoded")
+                .build();
+        UserUpdateRequest request = UserUpdateRequest.builder()
+                .username(" NewName ")
+                .fullName("Tên mới")
+                .build();
+        when(userRepository.findById(12L)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        UserResponse response = userService.updateUser(12L, request);
+
+        assertThat(response.getUsername()).isEqualTo("newname");
+        assertThat(response.getFullName()).isEqualTo("Tên mới");
+        verify(userRepository).existsByUsernameIgnoreCaseAndUserIdNot("newname", 12L);
+    }
+
+    @Test
+    void updateUser_whenUsernameBelongsToAnotherUser_shouldRejectUpdate() {
+        User user = User.builder().userId(12L).username("oldname").build();
+        UserUpdateRequest request = UserUpdateRequest.builder()
+                .username("existing")
+                .fullName("Tên mới")
+                .build();
+        when(userRepository.findById(12L)).thenReturn(Optional.of(user));
+        when(userRepository.existsByUsernameIgnoreCaseAndUserIdNot("existing", 12L)).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.updateUser(12L, request))
+                .isInstanceOf(DuplicateResourceException.class)
+                .hasMessage("Tên đăng nhập đã được sử dụng");
+        verify(userRepository, never()).save(any(User.class));
+    }
+
 }

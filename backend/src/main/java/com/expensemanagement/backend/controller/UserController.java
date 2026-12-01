@@ -1,9 +1,11 @@
 package com.expensemanagement.backend.controller;
 
 import com.expensemanagement.backend.DTO.request.UserCreationRequest;
+import com.expensemanagement.backend.DTO.request.UserUpdateRequest;
 import com.expensemanagement.backend.DTO.response.ApiResponse;
 import com.expensemanagement.backend.DTO.response.UserResponse;
 import com.expensemanagement.backend.service.UserService;
+import com.expensemanagement.backend.util.SecurityUtils;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +38,12 @@ public class UserController {
     @GetMapping("/{userId}")
     public ResponseEntity<ApiResponse<UserResponse>> getUserById(@PathVariable("userId") Long userId) {
         return ResponseEntity.ok(ApiResponse.success(userService.getUserById(userId)));
+    }
+
+    @PutMapping("/me")
+    public ResponseEntity<ApiResponse<UserResponse>> updateCurrentUser(@Valid @RequestBody UserUpdateRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        return ResponseEntity.ok(ApiResponse.success(userService.updateUser(currentUserId, request)));
     }
 
     @DeleteMapping("/{userId}")

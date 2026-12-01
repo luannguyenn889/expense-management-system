@@ -31,16 +31,6 @@
   font-size: 15px;
 }
 
-.wallet-delete-button {
-  color: #a64e4a;
-}
-
-.wallet-delete-button:hover {
-  border-color: #f0c9c6;
-  background: #fff6f5;
-  color: #b42318;
-}
-
 .wallet-dialog-backdrop {
   position: fixed;
   z-index: 1000;
@@ -72,11 +62,6 @@
   font-size: 22px;
 }
 
-.wallet-dialog-icon-danger {
-  background: #fff0ef;
-  color: #b42318;
-}
-
 .wallet-action-dialog h2 {
   margin: 16px 0 5px;
   color: #273248;
@@ -101,6 +86,43 @@
   border-radius: 8px;
   background: #fff6f5;
   color: #a43832;
+}
+
+.wallet-edit-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.wallet-edit-field {
+  display: grid;
+  gap: 6px;
+  color: #526078;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.wallet-edit-field input,
+.wallet-edit-field select {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #dfe5ee;
+  border-radius: 8px;
+  background: #fff;
+  color: #28334a;
+  font: 400 12px 'Be Vietnam Pro', sans-serif;
+}
+
+.wallet-edit-field input:focus,
+.wallet-edit-field select:focus {
+  border-color: #2864e8;
+  outline: 2px solid rgb(40 100 232 / 12%);
+}
+
+.wallet-edit-field small {
+  color: #a43832;
+  font-size: 10px;
+  font-weight: 400;
 }
 
 .wallet-dialog-actions {
@@ -134,16 +156,6 @@
 .wallet-dialog-actions .wallet-dialog-confirm:hover:not(:disabled) {
   border-color: #1d55d8;
   background: #1d55d8;
-}
-
-.wallet-dialog-actions .wallet-dialog-confirm-danger {
-  border-color: #b42318;
-  background: #b42318;
-}
-
-.wallet-dialog-actions .wallet-dialog-confirm-danger:hover:not(:disabled) {
-  border-color: #912018;
-  background: #912018;
 }
 
 .wallet-dialog-actions button:disabled {

@@ -27,6 +27,13 @@ export const routes: Routes = [
           import('./features/wallet/wallet-list/wallet-list').then((module) => module.WalletList),
       },
       {
+        path: 'categories',
+        loadComponent: () =>
+          import('./features/category/category-list/category-list').then(
+            (module) => module.CategoryList,
+          ),
+      },
+      {
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile').then((module) => module.Profile),

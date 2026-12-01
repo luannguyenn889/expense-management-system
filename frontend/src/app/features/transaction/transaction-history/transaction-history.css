@@ -2,6 +2,7 @@
   width: 100%;
   display: grid;
   gap: 18px;
+  color: #1b2435;
 }
 
 .page-heading {
@@ -14,22 +15,23 @@
 
 .eyebrow {
   margin: 0 0 6px;
-  color: #43835d;
+  color: #7181a0;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 1.4px;
+  letter-spacing: 1.2px;
 }
 
 .page-heading h1 {
   margin: 0;
-  font: 800 30px 'Be Vietnam Pro', sans-serif;
-  color: #182a1f;
+  font: 800 28px 'Be Vietnam Pro', sans-serif;
+  color: #1b2435;
+  letter-spacing: -0.8px;
 }
 
 .page-description {
   margin: 6px 0 0;
-  color: #6b7b72;
-  font-size: 14px;
+  color: #748096;
+  font-size: 13px;
 }
 
 .heading-actions {
@@ -45,10 +47,10 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 40px;
+  height: 39px;
   padding: 0 14px;
-  border-radius: 10px;
-  font-size: 13px;
+  border-radius: 8px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   text-decoration: none;
@@ -56,43 +58,55 @@
 
 .primary-btn {
   border: 0;
-  background: #20754b;
+  background: #2864e8;
+  box-shadow: 0 4px 10px rgb(40 100 232 / 16%);
   color: #fff;
+}
+
+.primary-btn:hover:not(:disabled) {
+  background: #1d55d8;
 }
 
 .secondary-btn,
 .secondary-link {
-  border: 1px solid #d5e0d7;
+  border: 1px solid #e2e7f0;
   background: #fff;
-  color: #283a2f;
+  color: #344056;
+}
+
+.secondary-link:hover,
+.secondary-btn:hover:not(:disabled) {
+  border-color: #2864e8;
+  color: #2864e8;
+  background: #edf3ff;
 }
 
 .feedback-banner {
   padding: 12px 16px;
-  border-radius: 12px;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 600;
 }
 
 .feedback-success {
-  border: 1px solid #bbf7d0;
-  background: #f0fdf4;
-  color: #166534;
+  border: 1px solid #bce8d7;
+  background: #e9f8f2;
+  color: #147a57;
 }
 
 .feedback-error {
-  border: 1px solid #fecaca;
-  background: #fef2f2;
-  color: #b91c1c;
+  border: 1px solid #f2d5d2;
+  background: #fff7f6;
+  color: #a43832;
 }
 
 .filter-card,
 .history-card {
   padding: 20px 22px;
-  border: 1px solid #e5ece5;
-  border-radius: 16px;
+  border: 1px solid #ebedf3;
+  border-radius: 13px;
   background: #fff;
-  box-shadow: 0 10px 30px rgb(34 67 46 / 4%);
+  box-shadow: 0 4px 14px rgb(40 51 77 / 3%);
 }
 
 .filter-grid {
@@ -107,17 +121,25 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: #34463b;
+  color: #344056;
 }
 
 .filter-field input,
 .filter-field select {
-  height: 38px;
+  height: 39px;
   padding: 0 10px;
-  border: 1px solid #d5e0d7;
+  border: 1px solid #dfe4ee;
   border-radius: 8px;
+  outline: none;
   background: #fff;
+  color: #1b2435;
   font-size: 13px;
+}
+
+.filter-field input:focus,
+.filter-field select:focus {
+  border-color: #2864e8;
+  box-shadow: 0 0 0 3px rgb(40 100 232 / 12%);
 }
 
 .filter-actions {
@@ -128,28 +150,29 @@
 
 .panel-heading {
   padding-bottom: 14px;
-  border-bottom: 1px solid #edf1ed;
+  border-bottom: 1px solid #eef0f6;
 }
 
 .panel-heading h2 {
   margin: 0;
   font: 700 16px 'Be Vietnam Pro', sans-serif;
+  color: #1b2435;
 }
 
 .panel-heading p {
   margin: 4px 0 0;
-  color: #75857c;
+  color: #748096;
   font-size: 12px;
 }
 
 .state-box {
   padding: 36px 16px;
   text-align: center;
-  color: #6b7b72;
+  color: #748096;
 }
 
 .error-text {
-  color: #b91c1c;
+  color: #a43832;
 }
 
 .tx-list {
@@ -165,9 +188,9 @@
   align-items: center;
   gap: 14px;
   padding: 14px;
-  border: 1px solid #ebf0eb;
-  border-radius: 12px;
-  background: #fcfdfc;
+  border: 1px solid #eef0f6;
+  border-radius: 11px;
+  background: #fcfdff;
 }
 
 .tx-icon {
@@ -180,18 +203,18 @@
 }
 
 .icon-income {
-  background: #e9f7ef;
-  color: #15803d;
+  background: #e9f8f2;
+  color: #18966c;
 }
 
 .icon-expense {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: #fff1f0;
+  color: #c23b33;
 }
 
 .icon-transfer {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #edf3ff;
+  color: #2864e8;
 }
 
 .tx-main {
@@ -214,18 +237,18 @@
 }
 
 .pill-income {
-  background: #dcfce7;
-  color: #166534;
+  background: #e9f8f2;
+  color: #147a57;
 }
 
 .pill-expense {
-  background: #fee2e2;
-  color: #991b1b;
+  background: #fff1f0;
+  color: #a43832;
 }
 
 .pill-transfer {
-  background: #dbeafe;
-  color: #1e40af;
+  background: #edf3ff;
+  color: #2864e8;
 }
 
 .tx-meta {
@@ -233,7 +256,7 @@
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  color: #6b7b72;
+  color: #748096;
   font-size: 12px;
 }
 
@@ -249,15 +272,15 @@
 }
 
 .amount-income {
-  color: #15803d;
+  color: #18966c;
 }
 
 .amount-expense {
-  color: #b91c1c;
+  color: #c23b33;
 }
 
 .amount-transfer {
-  color: #1d4ed8;
+  color: #2864e8;
 }
 
 .edit-btn {
@@ -265,13 +288,18 @@
   align-items: center;
   gap: 4px;
   padding: 6px 10px;
-  border: 1px solid #d5e0d7;
+  border: 1px solid #e2e7f0;
   border-radius: 8px;
   background: #fff;
-  color: #34463b;
+  color: #3e4b63;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.edit-btn:hover {
+  border-color: #2864e8;
+  color: #2864e8;
 }
 
 .pagination-bar {
@@ -286,7 +314,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(15 23 42 / 45%);
+  background: rgb(27 36 53 / 45%);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -296,14 +324,15 @@
 .modal-card {
   width: min(460px, 100%);
   padding: 24px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: #fff;
-  box-shadow: 0 20px 50px rgb(0 0 0 / 20%);
+  box-shadow: 0 20px 50px rgb(27 36 53 / 18%);
 }
 
 .modal-card h2 {
   margin: 0 0 14px;
   font: 700 18px 'Be Vietnam Pro', sans-serif;
+  color: #1b2435;
 }
 
 .modal-form {

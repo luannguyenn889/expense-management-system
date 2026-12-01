@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.request.UserCreationRequest;
+import com.expensemanagement.backend.DTO.request.UserUpdateRequest;
 import com.expensemanagement.backend.DTO.response.UserResponse;
 import com.expensemanagement.backend.entity.User;
 import com.expensemanagement.backend.exception.DuplicateResourceException;
@@ -70,6 +71,22 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + userId));
         return mapToUserResponse(user);
+    }
+
+    @Transactional
+    public UserResponse updateUser(Long userId, UserUpdateRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + userId));
+
+        String normalizedUsername = request.getUsername().trim().toLowerCase();
+        if (!normalizedUsername.equalsIgnoreCase(user.getUsername())
+                && userRepository.existsByUsernameIgnoreCaseAndUserIdNot(normalizedUsername, userId)) {
+            throw new DuplicateResourceException("Tên đăng nhập đã được sử dụng");
+        }
+
+        user.setUsername(normalizedUsername);
+        user.setFullName(request.getFullName().trim());
+        return mapToUserResponse(userRepository.save(user));
     }
 
     public User findByEmail(String email) {

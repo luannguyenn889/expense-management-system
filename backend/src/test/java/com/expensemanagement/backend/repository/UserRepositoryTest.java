@@ -69,6 +69,15 @@ class UserRepositoryTest {
     }
 
     @Test
+    void existsByUsernameIgnoreCaseAndUserIdNot_shouldOnlyMatchAnotherUser() {
+        User user = userRepository.saveAndFlush(buildUser("existing_user", "User A", "a@example.com"));
+        User otherUser = userRepository.saveAndFlush(buildUser("other_user", "User B", "b@example.com"));
+
+        assertThat(userRepository.existsByUsernameIgnoreCaseAndUserIdNot("EXISTING_USER", user.getUserId())).isFalse();
+        assertThat(userRepository.existsByUsernameIgnoreCaseAndUserIdNot("EXISTING_USER", otherUser.getUserId())).isTrue();
+    }
+
+    @Test
     @DisplayName("CNTT46-37: existsByEmail khi email tồn tại -> Trả về true")
     void existsByEmail_whenExists_shouldReturnTrue() {
         // 1. Arrange (Given)

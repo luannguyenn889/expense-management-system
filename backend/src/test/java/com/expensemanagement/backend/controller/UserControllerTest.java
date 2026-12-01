@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.controller;
 
 import com.expensemanagement.backend.DTO.request.UserCreationRequest;
+import com.expensemanagement.backend.DTO.request.UserUpdateRequest;
 import com.expensemanagement.backend.DTO.response.UserResponse;
 import com.expensemanagement.backend.exception.DuplicateResourceException;
 import com.expensemanagement.backend.exception.ResourceNotFoundException;
@@ -21,12 +22,14 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -292,4 +295,32 @@ class UserControllerTest {
 
         verify(userService).deleteUser(5L);
     }
+
+    @Test
+    void updateCurrentUser_shouldUseAuthenticatedUserId() throws Exception {
+        Long userId = 21L;
+        UserUpdateRequest request = UserUpdateRequest.builder()
+                .username("newname")
+                .fullName("Nguyễn An")
+                .build();
+        when(userService.updateUser(eq(userId), any(UserUpdateRequest.class)))
+                .thenReturn(UserResponse.builder()
+                        .userId(userId)
+                        .username("newname")
+                        .fullName("Nguyễn An")
+                        .email("user@example.com")
+                        .build());
+
+        mockMvc.perform(put("/api/v1/users/me")
+                        .header("Authorization", "Bearer " + jwtTokenProvider.generateToken(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userId").value(userId))
+                .andExpect(jsonPath("$.data.username").value("newname"))
+                .andExpect(jsonPath("$.data.fullName").value("Nguyễn An"));
+
+        verify(userService).updateUser(eq(userId), any(UserUpdateRequest.class));
+    }
+
 }

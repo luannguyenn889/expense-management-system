@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   TOKEN_STORAGE_KEY,
   USER_FULL_NAME_STORAGE_KEY,
+  USER_ROLE_STORAGE_KEY,
   USERNAME_STORAGE_KEY,
 } from '../constants/auth.constants';
 import { ApiResponse } from '../models/api-response.model';
@@ -25,6 +26,7 @@ export class AuthService {
     fullName: sessionStorage.getItem(USER_FULL_NAME_STORAGE_KEY)?.trim() || 'Người dùng',
     username: sessionStorage.getItem(USERNAME_STORAGE_KEY)?.trim() || '',
   });
+  readonly role = signal(sessionStorage.getItem(USER_ROLE_STORAGE_KEY)?.trim().toUpperCase() || 'USER');
 
   register(request: UserCreationRequest): Observable<AuthSession> {
     return this.http
@@ -72,6 +74,10 @@ export class AuthService {
     return this.profile().username;
   }
 
+  isAdmin(): boolean {
+    return this.role() === 'ADMIN';
+  }
+
   updateProfileLocally(profile: { fullName: string; username: string }): void {
     const updatedProfile = {
       fullName: profile.fullName.trim(),
@@ -90,7 +96,9 @@ export class AuthService {
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     sessionStorage.removeItem(USER_FULL_NAME_STORAGE_KEY);
     sessionStorage.removeItem(USERNAME_STORAGE_KEY);
+    sessionStorage.removeItem(USER_ROLE_STORAGE_KEY);
     this.profile.set({ fullName: 'Người dùng', username: '' });
+    this.role.set('USER');
   }
 
   private storeSession(session: AuthSession): void {
@@ -111,6 +119,16 @@ export class AuthService {
     } else {
       sessionStorage.removeItem(USERNAME_STORAGE_KEY);
     }
+
+    const role = session.user?.role?.trim().toUpperCase();
+    if (role) {
+      sessionStorage.setItem(USER_ROLE_STORAGE_KEY, role);
+      this.role.set(role);
+    } else {
+      sessionStorage.removeItem(USER_ROLE_STORAGE_KEY);
+      this.role.set('USER');
+    }
+
     this.profile.set({
       fullName: fullName || 'Người dùng',
       username: username || '',

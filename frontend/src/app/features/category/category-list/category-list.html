@@ -1,0 +1,303 @@
+<section class="category-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">PHÂN LOẠI TÀI CHÍNH</p>
+      <h1>Quản lý danh mục Thu/Chi</h1>
+      <p class="page-description">
+        Tổ chức các nhóm thu nhập và chi tiêu cá nhân để theo dõi dòng tiền chính xác.
+      </p>
+    </div>
+    <a class="back-action" routerLink="/transactions">
+      <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+      Sổ giao dịch
+    </a>
+  </header>
+
+  <section class="summary-strip" aria-label="Thống kê danh mục">
+    <div class="summary-pill">
+      <span class="material-symbols-outlined" aria-hidden="true">category</span>
+      <div>
+        <span>Tổng danh mục</span>
+        <strong>{{ categories().length }}</strong>
+      </div>
+    </div>
+    <div class="summary-pill summary-pill-income">
+      <span class="material-symbols-outlined" aria-hidden="true">trending_up</span>
+      <div>
+        <span>Danh mục Thu</span>
+        <strong>{{ incomeCount() }}</strong>
+      </div>
+    </div>
+    <div class="summary-pill summary-pill-expense">
+      <span class="material-symbols-outlined" aria-hidden="true">trending_down</span>
+      <div>
+        <span>Danh mục Chi</span>
+        <strong>{{ expenseCount() }}</strong>
+      </div>
+    </div>
+  </section>
+
+  @if (actionFeedback(); as feedback) {
+    <div
+      class="feedback-banner"
+      [class.feedback-success]="feedback.type === 'success'"
+      [class.feedback-error]="feedback.type === 'error'"
+      role="status"
+    >
+      <span class="material-symbols-outlined" aria-hidden="true">
+        {{ feedback.type === 'success' ? 'check_circle' : 'error' }}
+      </span>
+      <span>{{ feedback.message }}</span>
+    </div>
+  }
+
+  <div class="category-layout">
+    <section class="category-panel" aria-labelledby="category-list-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="category-list-title">Danh sách danh mục</h2>
+          <p>
+            @if (isAdmin()) {
+              Bạn đang đăng nhập với quyền Quản trị viên (có thể quản lý cả danh mục dùng chung).
+            } @else {
+              Danh mục dùng chung do hệ thống cung cấp; bạn có thể tạo và chỉnh sửa danh mục cá nhân.
+            }
+          </p>
+        </div>
+        <span class="category-count">{{ filteredCategories().length }}</span>
+      </div>
+
+      <div class="filter-toolbar">
+        <div class="tab-group" role="tablist" aria-label="Lọc theo loại danh mục">
+          <button
+            type="button"
+            class="tab-button"
+            [class.active]="selectedTab() === 'ALL'"
+            (click)="selectTab('ALL')"
+          >
+            Tất cả
+          </button>
+          <button
+            type="button"
+            class="tab-button"
+            [class.active]="selectedTab() === 'EXPENSE'"
+            (click)="selectTab('EXPENSE')"
+          >
+            Chi tiêu
+          </button>
+          <button
+            type="button"
+            class="tab-button"
+            [class.active]="selectedTab() === 'INCOME'"
+            (click)="selectTab('INCOME')"
+          >
+            Thu nhập
+          </button>
+        </div>
+
+        <label class="search-box">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input
+            type="search"
+            placeholder="Tìm tên danh mục..."
+            [value]="searchKeyword()"
+            (input)="onSearchInput($event)"
+          />
+        </label>
+      </div>
+
+      @if (isLoading()) {
+        <div class="loading-state" role="status">
+          <span class="loading-indicator" aria-hidden="true"></span>
+          <span>Đang tải danh mục...</span>
+        </div>
+      } @else if (errorMessage()) {
+        <div class="error-state" role="alert">
+          <p>{{ errorMessage() }}</p>
+          <button type="button" class="retry-button" (click)="loadCategories()">Thử lại</button>
+        </div>
+      } @else if (filteredCategories().length === 0) {
+        <div class="empty-state">
+          <span class="empty-icon material-symbols-outlined" aria-hidden="true">category</span>
+          <h3>Không có danh mục phù hợp</h3>
+          <p>Hãy thử đổi bộ lọc hoặc tạo danh mục mới ở khung bên cạnh.</p>
+        </div>
+      } @else {
+        <ul class="category-items">
+          @for (category of filteredCategories(); track category.categoryId) {
+            <li class="category-item">
+              <span
+                class="category-icon material-symbols-outlined"
+                [class.icon-income]="category.categoryType === 'INCOME'"
+                [class.icon-expense]="category.categoryType === 'EXPENSE'"
+                aria-hidden="true"
+              >
+                {{ category.categoryType === 'INCOME' ? 'south_west' : 'north_east' }}
+              </span>
+
+              <div class="category-details">
+                <strong>{{ category.categoryName }}</strong>
+                <div class="badge-row">
+                  <span
+                    class="type-badge"
+                    [class.badge-income]="category.categoryType === 'INCOME'"
+                    [class.badge-expense]="category.categoryType === 'EXPENSE'"
+                  >
+                    {{ category.categoryType === 'INCOME' ? 'Thu nhập' : 'Chi tiêu' }}
+                  </span>
+                  <span
+                    class="scope-badge"
+                    [class.scope-shared]="category.userId === null"
+                  >
+                    {{ category.userId === null ? 'Dùng chung' : 'Cá nhân' }}
+                  </span>
+                </div>
+              </div>
+
+              @if (canManageCategory(category)) {
+                <div class="category-actions">
+                  <button
+                    type="button"
+                    class="action-btn"
+                    [attr.aria-label]="'Sửa danh mục ' + category.categoryName"
+                    (click)="openEditModal(category)"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                    <span>Sửa</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="action-btn action-btn-danger"
+                    [attr.aria-label]="'Xóa danh mục ' + category.categoryName"
+                    (click)="openDeleteDialog(category)"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                    <span>Xóa</span>
+                  </button>
+                </div>
+              } @else {
+                <span class="readonly-hint">Mặc định</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <aside class="create-panel" aria-labelledby="create-category-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="create-category-title">Tạo danh mục mới</h2>
+          <p>Thêm nhóm phân loại Thu hoặc Chi mới</p>
+        </div>
+      </div>
+
+      <form class="category-form" [formGroup]="createForm" (ngSubmit)="onCreateSubmit()">
+        <div class="field-group">
+          <label for="category-name">Tên danh mục</label>
+          <input
+            id="category-name"
+            type="text"
+            formControlName="categoryName"
+            placeholder="Ví dụ: Ăn sáng, Lương tháng..."
+          />
+          @if (
+            createForm.controls.categoryName.touched && createForm.controls.categoryName.invalid
+          ) {
+            <span class="field-error">Tên danh mục không được để trống (tối đa 100 ký tự).</span>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="category-type">Phân loại</label>
+          <select id="category-type" formControlName="categoryType">
+            <option value="EXPENSE">Chi tiêu (EXPENSE)</option>
+            <option value="INCOME">Thu nhập (INCOME)</option>
+          </select>
+        </div>
+
+        @if (isAdmin()) {
+          <label class="checkbox-row">
+            <input type="checkbox" formControlName="isShared" />
+            <span>Đặt làm danh mục dùng chung (Admin)</span>
+          </label>
+        }
+
+        <button class="submit-button" type="submit" [disabled]="isSubmitting()">
+          @if (isSubmitting()) {
+            Đang tạo...
+          } @else {
+            Tạo danh mục
+          }
+        </button>
+      </form>
+    </aside>
+  </div>
+
+  @if (editingCategory(); as target) {
+    <div class="dialog-backdrop" (click)="closeEditModal()">
+      <section
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-category-title"
+        (click)="$event.stopPropagation()"
+      >
+        <h2 id="edit-category-title">Chỉnh sửa danh mục</h2>
+        <form class="category-form" [formGroup]="editForm" (ngSubmit)="onEditSubmit()">
+          <div class="field-group">
+            <label for="edit-category-name">Tên danh mục</label>
+            <input id="edit-category-name" type="text" formControlName="categoryName" />
+            @if (editForm.controls.categoryName.touched && editForm.controls.categoryName.invalid) {
+              <span class="field-error">Tên danh mục không hợp lệ.</span>
+            }
+          </div>
+
+          <div class="field-group">
+            <label for="edit-category-type">Phân loại</label>
+            <select id="edit-category-type" formControlName="categoryType">
+              <option value="EXPENSE">Chi tiêu (EXPENSE)</option>
+              <option value="INCOME">Thu nhập (INCOME)</option>
+            </select>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="secondary-btn" (click)="closeEditModal()">Hủy</button>
+            <button type="submit" class="submit-button" [disabled]="isActionLoading()">
+              {{ isActionLoading() ? 'Đang lưu...' : 'Lưu thay đổi' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (pendingDeleteCategory(); as target) {
+    <div class="dialog-backdrop" (click)="closeDeleteDialog()">
+      <section
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-category-title"
+        (click)="$event.stopPropagation()"
+      >
+        <h2 id="delete-category-title">Xóa danh mục?</h2>
+        <p class="modal-description">
+          Bạn có chắc chắn muốn xóa danh mục <strong>{{ target.categoryName }}</strong>?
+          Dữ liệu giao dịch cũ liên quan vẫn cần được bảo toàn.
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" (click)="closeDeleteDialog()">Hủy</button>
+          <button
+            type="button"
+            class="danger-btn"
+            [disabled]="isActionLoading()"
+            (click)="confirmDeleteCategory()"
+          >
+            {{ isActionLoading() ? 'Đang xóa...' : 'Xác nhận xóa' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+</section>

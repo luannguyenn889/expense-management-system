@@ -1,0 +1,155 @@
+package com.expensemanagement.backend.controller;
+
+import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
+import com.expensemanagement.backend.DTO.response.TransactionResponse;
+import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
+import com.expensemanagement.backend.exception.ResourceNotFoundException;
+import com.expensemanagement.backend.service.TransactionService;
+import com.expensemanagement.backend.util.JwtTokenProvider;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class TransactionControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockitoBean
+    private TransactionService transactionService;
+
+    @Test
+    @DisplayName("POST /api/v1/transactions/transfer hợp lệ kèm JWT -> Trả về HTTP 201 Created")
+    void transferBetweenWallets_withValidRequestAndToken_shouldReturn201Created() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        WalletTransferRequest request = WalletTransferRequest.builder()
+                .sourceWalletId(10L)
+                .destinationWalletId(20L)
+                .amount(new BigDecimal("250000.00"))
+                .note("Chuyển tiền test")
+                .build();
+
+        TransactionResponse txResponse = TransactionResponse.builder()
+                .transactionId(100L)
+                .walletId(10L)
+                .walletName("Ví Tiền Mặt")
+                .destinationWalletId(20L)
+                .destinationWalletName("Ví Ngân Hàng")
+                .transactionType("TRANSFER")
+                .amount(new BigDecimal("250000.00"))
+                .note("Chuyển tiền test")
+                .build();
+
+        WalletTransferResponse mockResponse = WalletTransferResponse.builder()
+                .transaction(txResponse)
+                .sourceWalletId(10L)
+                .sourceWalletName("Ví Tiền Mặt")
+                .sourceWalletBalance(new BigDecimal("750000.00"))
+                .destinationWalletId(20L)
+                .destinationWalletName("Ví Ngân Hàng")
+                .destinationWalletBalance(new BigDecimal("500000.00"))
+                .build();
+
+        when(transactionService.transferBetweenWallets(eq(userId), any(WalletTransferRequest.class)))
+                .thenReturn(mockResponse);
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(post("/api/v1/transactions/transfer")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(201))
+                .andExpect(jsonPath("$.data.sourceWalletBalance").value(750000.00))
+                .andExpect(jsonPath("$.data.destinationWalletBalance").value(500000.00))
+                .andExpect(jsonPath("$.data.transaction.transactionType").value("TRANSFER"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/transactions/transfer thiếu JWT -> Trả về HTTP 403 Forbidden")
+    void transferBetweenWallets_withoutToken_shouldReturnForbidden() throws Exception {
+        // 1. Arrange (Given)
+        WalletTransferRequest request = WalletTransferRequest.builder()
+                .sourceWalletId(10L)
+                .destinationWalletId(20L)
+                .amount(new BigDecimal("100000.00"))
+                .build();
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(post("/api/v1/transactions/transfer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/transactions/transfer dữ liệu không hợp lệ (amount <= 0) -> Trả về HTTP 400 Bad Request")
+    void transferBetweenWallets_withInvalidAmount_shouldReturn400BadRequest() throws Exception {
+        // 1. Arrange (Given)
+        String token = jwtTokenProvider.generateToken(1L);
+        WalletTransferRequest request = WalletTransferRequest.builder()
+                .sourceWalletId(10L)
+                .destinationWalletId(20L)
+                .amount(BigDecimal.ZERO)
+                .build();
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(post("/api/v1/transactions/transfer")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/transactions/transfer không tìm thấy ví -> Trả về HTTP 404 Not Found")
+    void transferBetweenWallets_whenWalletNotFound_shouldReturn404NotFound() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        WalletTransferRequest request = WalletTransferRequest.builder()
+                .sourceWalletId(999L)
+                .destinationWalletId(20L)
+                .amount(new BigDecimal("100000.00"))
+                .build();
+
+        when(transactionService.transferBetweenWallets(eq(userId), any(WalletTransferRequest.class)))
+                .thenThrow(new ResourceNotFoundException("Ví nguồn không tồn tại"));
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(post("/api/v1/transactions/transfer")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+    }
+}

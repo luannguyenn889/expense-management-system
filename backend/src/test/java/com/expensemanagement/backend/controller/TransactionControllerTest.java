@@ -4,10 +4,13 @@ import com.expensemanagement.backend.DTO.request.TransactionFilterRequest;
 import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
+import com.expensemanagement.backend.DTO.response.CategorySummaryDTO;
+import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
 import com.expensemanagement.backend.DTO.response.TransactionPageResponse;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
 import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
 import com.expensemanagement.backend.exception.ResourceNotFoundException;
+import com.expensemanagement.backend.service.TransactionQueryService;
 import com.expensemanagement.backend.service.TransactionService;
 import com.expensemanagement.backend.util.JwtTokenProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -49,6 +52,9 @@ class TransactionControllerTest {
 
     @MockitoBean
     private TransactionService transactionService;
+
+    @MockitoBean
+    private TransactionQueryService transactionQueryService;
 
     @Test
     @DisplayName("POST /api/v1/transactions/transfer hợp lệ kèm JWT -> Trả về HTTP 201 Created")
@@ -333,5 +339,43 @@ class TransactionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.transactionId").value(100));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/transactions/summary hợp lệ -> Trả về HTTP 200 OK và FinancialSummaryDTO")
+    void getFinancialSummary_withValidToken_shouldReturn200Ok() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        FinancialSummaryDTO summary = FinancialSummaryDTO.builder()
+                .userId(userId)
+                .totalIncome(new BigDecimal("10000000.00"))
+                .totalExpense(new BigDecimal("4000000.00"))
+                .netBalance(new BigDecimal("6000000.00"))
+                .totalWalletBalance(new BigDecimal("6000000.00"))
+                .transactionCount(5L)
+                .categoryBreakdown(List.of(
+                        CategorySummaryDTO.builder()
+                                .categoryId(2L)
+                                .categoryName("Ăn uống")
+                                .categoryType("EXPENSE")
+                                .totalAmount(new BigDecimal("4000000.00"))
+                                .percentage(new BigDecimal("100.00"))
+                                .transactionCount(5L)
+                                .build()
+                ))
+                .build();
+
+        when(transactionQueryService.getFinancialSummary(eq(userId), any(), any())).thenReturn(summary);
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(get("/api/v1/transactions/summary")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.totalIncome").value(10000000.00))
+                .andExpect(jsonPath("$.data.totalExpense").value(4000000.00))
+                .andExpect(jsonPath("$.data.netBalance").value(6000000.00))
+                .andExpect(jsonPath("$.data.categoryBreakdown[0].categoryName").value("Ăn uống"));
     }
 }

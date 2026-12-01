@@ -1,0 +1,167 @@
+package com.expensemanagement.backend.service;
+
+import com.expensemanagement.backend.DTO.response.CategorySummaryDTO;
+import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
+import com.expensemanagement.backend.entity.Category;
+import com.expensemanagement.backend.entity.Wallet;
+import com.expensemanagement.backend.exception.UnauthorizedException;
+import com.expensemanagement.backend.repository.CategoryRepository;
+import com.expensemanagement.backend.repository.TransactionRepository;
+import com.expensemanagement.backend.repository.WalletRepository;
+import com.expensemanagement.backend.service.impl.TransactionQueryServiceImpl;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class TransactionQueryServiceTest {
+
+    @Mock
+    private TransactionRepository transactionRepository;
+
+    @Mock
+    private WalletRepository walletRepository;
+
+    @Mock
+    private CategoryRepository categoryRepository;
+
+    @InjectMocks
+    private TransactionQueryServiceImpl transactionQueryService;
+
+    @Test
+    @DisplayName("Tổng hợp tài chính khi user chưa có ví -> Trả về 0 và danh sách breakdown rỗng")
+    void getFinancialSummary_whenUserHasNoWallets_shouldReturnZeros() {
+        // 1. Arrange (Given)
+        when(walletRepository.findByUserId(1L)).thenReturn(List.of());
+
+        // 2. Act (When)
+        FinancialSummaryDTO result = transactionQueryService.getFinancialSummary(1L, null, null);
+
+        // 3. Assert (Then)
+        assertThat(result.getUserId()).isEqualTo(1L);
+        assertThat(result.getTotalIncome()).isEqualByComparingTo("0");
+        assertThat(result.getTotalExpense()).isEqualByComparingTo("0");
+        assertThat(result.getNetBalance()).isEqualByComparingTo("0");
+        assertThat(result.getTotalWalletBalance()).isEqualByComparingTo("0");
+        assertThat(result.getTransactionCount()).isZero();
+        assertThat(result.getCategoryBreakdown()).isEmpty();
+        verifyNoInteractions(transactionRepository);
+    }
+
+    @Test
+    @DisplayName("Tổng hợp tài chính có cả INCOME, EXPENSE và nhiều danh mục -> Tính đúng netBalance, totalWalletBalance và tỷ lệ %")
+    void getFinancialSummary_withIncomeAndExpense_shouldCalculateTotalsAndBreakdown() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        LocalDateTime from = LocalDateTime.of(2026, 12, 1, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 12, 31, 23, 59);
+
+        Wallet activeWallet = Wallet.builder().walletId(10L).userId(userId).balance(new BigDecimal("1500000.00")).isActive(true).build();
+        Wallet inactiveWallet = Wallet.builder().walletId(11L).userId(userId).balance(new BigDecimal("500000.00")).isActive(false).build();
+
+        when(walletRepository.findByUserId(userId)).thenReturn(List.of(activeWallet, inactiveWallet));
+
+        List<Long> walletIds = List.of(10L, 11L);
+        when(transactionRepository.aggregateTotalsByType(walletIds, from, to)).thenReturn(List.of(
+                new Object[]{"INCOME", new BigDecimal("10000000.00"), 2L},
+                new Object[]{"EXPENSE", new BigDecimal("4000000.00"), 3L}
+        ));
+        when(transactionRepository.aggregateByCategoryAndType(walletIds, from, to)).thenReturn(List.of(
+                new Object[]{1L, "INCOME", new BigDecimal("10000000.00"), 2L},
+                new Object[]{2L, "EXPENSE", new BigDecimal("3000000.00"), 2L},
+                new Object[]{3L, "EXPENSE", new BigDecimal("1000000.00"), 1L}
+        ));
+        when(categoryRepository.findAllById(Set.of(1L, 2L, 3L))).thenReturn(List.of(
+                Category.builder().categoryId(1L).categoryName("Lương").categoryType("INCOME").build(),
+                Category.builder().categoryId(2L).categoryName("Ăn uống").categoryType("EXPENSE").build(),
+                Category.builder().categoryId(3L).categoryName("Di chuyển").categoryType("EXPENSE").build()
+        ));
+
+        // 2. Act (When)
+        FinancialSummaryDTO summary = transactionQueryService.getFinancialSummary(userId, from, to);
+
+        // 3. Assert (Then)
+        assertThat(summary.getTotalIncome()).isEqualByComparingTo("10000000.00");
+        assertThat(summary.getTotalExpense()).isEqualByComparingTo("4000000.00");
+        assertThat(summary.getNetBalance()).isEqualByComparingTo("6000000.00");
+        assertThat(summary.getTotalWalletBalance()).isEqualByComparingTo("1500000.00");
+        assertThat(summary.getTransactionCount()).isEqualTo(5L);
+        assertThat(summary.getCategoryBreakdown()).hasSize(3);
+        assertThat(summary.getCategoryBreakdown().get(0).getCategoryName()).isEqualTo("Lương");
+        assertThat(summary.getCategoryBreakdown().get(0).getPercentage()).isEqualByComparingTo("100.00");
+        assertThat(summary.getCategoryBreakdown().get(1).getCategoryName()).isEqualTo("Ăn uống");
+        assertThat(summary.getCategoryBreakdown().get(1).getPercentage()).isEqualByComparingTo("75.00");
+        assertThat(summary.getCategoryBreakdown().get(2).getPercentage()).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    @DisplayName("getTopExpenseCategories với limit -> Chỉ lấy danh mục EXPENSE theo thứ tự giảm dần và đúng giới hạn")
+    void getTopExpenseCategories_withLimit_shouldReturnOnlyTopExpenses() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder().walletId(10L).userId(userId).balance(new BigDecimal("1000000.00")).isActive(true).build();
+        when(walletRepository.findByUserId(userId)).thenReturn(List.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(eq(List.of(10L)), any(), any())).thenReturn(List.of(
+                new Object[]{"INCOME", new BigDecimal("5000000.00"), 1L},
+                new Object[]{"EXPENSE", new BigDecimal("3000000.00"), 3L}
+        ));
+        when(transactionRepository.aggregateByCategoryAndType(eq(List.of(10L)), any(), any())).thenReturn(List.of(
+                new Object[]{1L, "INCOME", new BigDecimal("5000000.00"), 1L},
+                new Object[]{2L, "EXPENSE", new BigDecimal("2000000.00"), 2L},
+                new Object[]{3L, "EXPENSE", new BigDecimal("1000000.00"), 1L}
+        ));
+        when(categoryRepository.findAllById(Set.of(1L, 2L, 3L))).thenReturn(List.of(
+                Category.builder().categoryId(1L).categoryName("Lương").categoryType("INCOME").build(),
+                Category.builder().categoryId(2L).categoryName("Nhà ở").categoryType("EXPENSE").build(),
+                Category.builder().categoryId(3L).categoryName("Ăn uống").categoryType("EXPENSE").build()
+        ));
+
+        // 2. Act (When)
+        List<CategorySummaryDTO> top1 = transactionQueryService.getTopExpenseCategories(userId, null, null, 1);
+
+        // 3. Assert (Then)
+        assertThat(top1).hasSize(1);
+        assertThat(top1.get(0).getCategoryName()).isEqualTo("Nhà ở");
+        assertThat(top1.get(0).getCategoryType()).isEqualTo("EXPENSE");
+    }
+
+    @Test
+    @DisplayName("Truy vấn tổng hợp khi userId null -> Ném UnauthorizedException")
+    void getFinancialSummary_whenUserIdNull_shouldThrowUnauthorizedException() {
+        assertThatThrownBy(() -> transactionQueryService.getFinancialSummary(null, null, null))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    @DisplayName("Truy vấn tổng hợp khi fromDate sau toDate -> Ném IllegalArgumentException")
+    void getFinancialSummary_whenFromDateAfterToDate_shouldThrowIllegalArgumentException() {
+        LocalDateTime from = LocalDateTime.of(2026, 12, 10, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 12, 1, 0, 0);
+
+        assertThatThrownBy(() -> transactionQueryService.getFinancialSummary(1L, from, to))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Thời gian bắt đầu");
+    }
+
+    @Test
+    @DisplayName("getTopExpenseCategories với limit <= 0 -> Ném IllegalArgumentException")
+    void getTopExpenseCategories_whenLimitNonPositive_shouldThrowIllegalArgumentException() {
+        assertThatThrownBy(() -> transactionQueryService.getTopExpenseCategories(1L, null, null, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("lớn hơn 0");
+    }
+}

@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -512,4 +513,47 @@ class WalletControllerTest {
         verify(walletService).updateWallet(eq(userId), eq(walletId), any(WalletUpdateRequest.class));
     }
 
+    @Test
+    void updateWalletStatus_shouldUseAuthenticatedUserIdAndDeactivateWallet() throws Exception {
+        Long userId = 12L;
+        Long walletId = 34L;
+        when(walletService.updateWalletStatus(userId, walletId, false))
+                .thenReturn(WalletResponse.builder()
+                        .walletId(walletId)
+                        .userId(userId)
+                        .walletName("Ví chính")
+                        .isActive(false)
+                        .build());
+
+        mockMvc.perform(patch("/api/v1/wallets/{walletId}", walletId)
+                        .header("Authorization", "Bearer " + jwtTokenProvider.generateToken(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"isActive\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.isActive").value(false));
+
+        verify(walletService).updateWalletStatus(userId, walletId, false);
+    }
+
+    @Test
+    void updateWalletStatus_shouldReactivateWallet() throws Exception {
+        Long userId = 12L;
+        Long walletId = 34L;
+        when(walletService.updateWalletStatus(userId, walletId, true))
+                .thenReturn(WalletResponse.builder()
+                        .walletId(walletId)
+                        .userId(userId)
+                        .walletName("Ví chính")
+                        .isActive(true)
+                        .build());
+
+        mockMvc.perform(patch("/api/v1/wallets/{walletId}", walletId)
+                        .header("Authorization", "Bearer " + jwtTokenProvider.generateToken(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"isActive\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.isActive").value(true));
+
+        verify(walletService).updateWalletStatus(userId, walletId, true);
+    }
 }

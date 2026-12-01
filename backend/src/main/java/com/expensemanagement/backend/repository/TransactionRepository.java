@@ -14,6 +14,7 @@ import java.util.List;
 public interface TransactionRepository extends JpaRepository<Transaction, Long>, JpaSpecificationExecutor<Transaction> {
 
     boolean existsByCategoryId(Long categoryId);
+    boolean existsByCategoryIdAndTransactionTypeNot(Long categoryId, String transactionType);
     @Query("""
             SELECT t.transactionType, COALESCE(SUM(t.amount), 0), COUNT(t)
             FROM Transaction t

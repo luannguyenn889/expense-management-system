@@ -637,4 +637,184 @@ class TransactionServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Loại giao dịch không hợp lệ");
     }
+
+    @Test
+    @DisplayName("Chuyển tiền khi ghi chú rỗng và không truyền ngày -> Tự gán ghi chú mặc định và ngày hiện tại")
+    void transferBetweenWallets_whenNoteBlankAndDateNull_shouldUseDefaults() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet source = Wallet.builder().walletId(10L).userId(userId).walletName("Nguồn").balance(new BigDecimal("500000.00")).isActive(true).build();
+        Wallet dest = Wallet.builder().walletId(20L).userId(userId).walletName("Đích").balance(BigDecimal.ZERO).isActive(true).build();
+        WalletTransferRequest request = WalletTransferRequest.builder()
+                .sourceWalletId(10L).destinationWalletId(20L).amount(new BigDecimal("100000.00")).note("   ").build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(source));
+        when(walletRepository.findById(20L)).thenReturn(Optional.of(dest));
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // 2. Act (When)
+        WalletTransferResponse response = transactionService.transferBetweenWallets(userId, request);
+
+        // 3. Assert (Then)
+        assertThat(response.getTransaction().getNote()).isEqualTo("Chuyển tiền giữa các ví");
+        assertThat(response.getTransaction().getTransactionDate()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Chuyển tiền khi ví nguồn thuộc user khác -> Ném UnauthorizedException")
+    void transferBetweenWallets_whenSourceWalletNotOwned_shouldThrowUnauthorizedException() {
+        // 1. Arrange (Given)
+        Wallet source = Wallet.builder().walletId(10L).userId(99L).walletName("Nguồn").balance(new BigDecimal("500000.00")).isActive(true).build();
+        WalletTransferRequest request = WalletTransferRequest.builder()
+                .sourceWalletId(10L).destinationWalletId(20L).amount(new BigDecimal("100000.00")).build();
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(source));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.transferBetweenWallets(1L, request))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    @DisplayName("Chuyển tiền khi ví đích đã ngừng hoạt động -> Ném IllegalArgumentException")
+    void transferBetweenWallets_whenDestinationWalletInactive_shouldThrowIllegalArgumentException() {
+        // 1. Arrange (Given)
+        Wallet source = Wallet.builder().walletId(10L).userId(1L).walletName("Nguồn").balance(new BigDecimal("500000.00")).isActive(true).build();
+        Wallet dest = Wallet.builder().walletId(20L).userId(1L).walletName("Đích").balance(BigDecimal.ZERO).isActive(false).build();
+        WalletTransferRequest request = WalletTransferRequest.builder()
+                .sourceWalletId(10L).destinationWalletId(20L).amount(new BigDecimal("100000.00")).build();
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(source));
+        when(walletRepository.findById(20L)).thenReturn(Optional.of(dest));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.transferBetweenWallets(1L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Ví đích đã ngừng hoạt động");
+    }
+
+    @Test
+    @DisplayName("Nạp tiền khi chưa có danh mục mặc định 'Nạp tiền' -> Tự khởi tạo danh mục dùng chung mới")
+    void depositToWallet_whenDefaultCategoryMissing_shouldCreateDefaultCategory() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder().walletId(10L).userId(userId).walletName("Ví Chính").balance(BigDecimal.ZERO).isActive(true).build();
+        Category createdDefault = Category.builder().categoryId(88L).userId(null).categoryName("Nạp tiền").categoryType("INCOME").isActive(true).build();
+        WalletDepositRequest request = WalletDepositRequest.builder().walletId(10L).amount(new BigDecimal("150000.00")).build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findFirstByUserIdIsNullAndCategoryNameIgnoreCaseAndCategoryTypeAndIsActiveTrue("Nạp tiền", "INCOME"))
+                .thenReturn(Optional.empty());
+        when(categoryRepository.save(any(Category.class))).thenReturn(createdDefault);
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // 2. Act (When)
+        TransactionResponse response = transactionService.depositToWallet(userId, request);
+
+        // 3. Assert (Then)
+        assertThat(response.getCategoryId()).isEqualTo(88L);
+        assertThat(response.getCategoryName()).isEqualTo("Nạp tiền");
+        assertThat(response.getNote()).isEqualTo("Nạp tiền vào ví");
+        verify(categoryRepository, times(1)).save(any(Category.class));
+    }
+
+    @Test
+    @DisplayName("Nạp tiền với categoryId INCOME cá nhân hợp lệ -> Lưu đúng categoryId và tăng số dư")
+    void depositToWallet_withValidCustomIncomeCategory_shouldSucceed() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder().walletId(10L).userId(userId).walletName("Ví Chính").balance(new BigDecimal("100000.00")).isActive(true).build();
+        Category salaryCategory = Category.builder().categoryId(12L).userId(userId).categoryName("Lương").categoryType("INCOME").isActive(true).build();
+        WalletDepositRequest request = WalletDepositRequest.builder()
+                .walletId(10L).amount(new BigDecimal("900000.00")).categoryId(12L).note("Nhận lương").build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(12L)).thenReturn(Optional.of(salaryCategory));
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // 2. Act (When)
+        TransactionResponse response = transactionService.depositToWallet(userId, request);
+
+        // 3. Assert (Then)
+        assertThat(wallet.getBalance()).isEqualByComparingTo("1000000.00");
+        assertThat(response.getCategoryId()).isEqualTo(12L);
+        assertThat(response.getCategoryName()).isEqualTo("Lương");
+    }
+
+    @Test
+    @DisplayName("Sửa giao dịch khi ví gắn với giao dịch đã ngừng hoạt động -> Ném IllegalArgumentException")
+    void updateTransaction_whenWalletInactive_shouldThrowIllegalArgumentException() {
+        // 1. Arrange (Given)
+        Wallet inactiveWallet = Wallet.builder().walletId(10L).userId(1L).walletName("Ví Cũ").balance(new BigDecimal("100000.00")).isActive(false).build();
+        Transaction existing = Transaction.builder().transactionId(75L).walletId(10L).transactionType("EXPENSE").amount(new BigDecimal("20000.00")).build();
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder().amount(new BigDecimal("30000.00")).build();
+
+        when(transactionRepository.findById(75L)).thenReturn(Optional.of(existing));
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(inactiveWallet));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.updateTransaction(1L, 75L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ngừng hoạt động");
+    }
+
+    @Test
+    @DisplayName("Sửa giao dịch EXPENSE nhưng chọn danh mục INCOME -> Ném IllegalArgumentException")
+    void updateTransaction_whenCategoryTypeMismatch_shouldThrowIllegalArgumentException() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder().walletId(10L).userId(userId).walletName("Ví Chính").balance(new BigDecimal("500000.00")).isActive(true).build();
+        Transaction existing = Transaction.builder().transactionId(76L).walletId(10L).categoryId(2L).transactionType("EXPENSE").amount(new BigDecimal("50000.00")).build();
+        Category incomeCategory = Category.builder().categoryId(9L).userId(userId).categoryName("Lương").categoryType("INCOME").isActive(true).build();
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder().amount(new BigDecimal("60000.00")).categoryId(9L).build();
+
+        when(transactionRepository.findById(76L)).thenReturn(Optional.of(existing));
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(9L)).thenReturn(Optional.of(incomeCategory));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.updateTransaction(userId, 76L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Loại danh mục không phù hợp");
+    }
+
+    @Test
+    @DisplayName("Xem chi tiết giao dịch hợp lệ -> Trả về đầy đủ thông tin ví nguồn, ví đích và danh mục")
+    void getTransactionById_whenValidOwner_shouldReturnTransactionResponse() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet source = Wallet.builder().walletId(10L).userId(userId).walletName("Ví Nguồn").build();
+        Wallet dest = Wallet.builder().walletId(20L).userId(userId).walletName("Ví Đích").build();
+        Transaction tx = Transaction.builder()
+                .transactionId(80L).walletId(10L).destinationWalletId(20L).transactionType("TRANSFER")
+                .amount(new BigDecimal("100000.00")).note("Chi tiết").build();
+
+        when(transactionRepository.findById(80L)).thenReturn(Optional.of(tx));
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(source));
+        when(walletRepository.findById(20L)).thenReturn(Optional.of(dest));
+
+        // 2. Act (When)
+        TransactionResponse response = transactionService.getTransactionById(userId, 80L);
+
+        // 3. Assert (Then)
+        assertThat(response.getTransactionId()).isEqualTo(80L);
+        assertThat(response.getWalletName()).isEqualTo("Ví Nguồn");
+        assertThat(response.getDestinationWalletName()).isEqualTo("Ví Đích");
+    }
+
+    @Test
+    @DisplayName("Xem chi tiết giao dịch của user khác -> Ném UnauthorizedException")
+    void getTransactionById_whenNotOwner_shouldThrowUnauthorizedException() {
+        // 1. Arrange (Given)
+        Wallet otherWallet = Wallet.builder().walletId(10L).userId(2L).walletName("Ví Khác").build();
+        Transaction tx = Transaction.builder().transactionId(81L).walletId(10L).transactionType("EXPENSE").amount(new BigDecimal("50000.00")).build();
+
+        when(transactionRepository.findById(81L)).thenReturn(Optional.of(tx));
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(otherWallet));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.getTransactionById(1L, 81L))
+                .isInstanceOf(UnauthorizedException.class);
+    }
 }

@@ -121,4 +121,77 @@ class TransactionRepositoryTest {
         assertThat(rows).hasSize(2);
         assertThat(rows).noneMatch(row -> "TRANSFER".equals(row[0]));
     }
+
+    @Test
+    @DisplayName("Truy vấn aggregateByCategoryAndType -> Nhóm đúng theo categoryId & loại và loại trừ TRANSFER")
+    void aggregateByCategoryAndType_shouldGroupByCategoryAndExcludeTransfer() {
+        // 1. Arrange (Given)
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(10L).categoryId(2L).transactionType("EXPENSE")
+                .amount(new BigDecimal("100000.00")).transactionDate(LocalDateTime.of(2026, 12, 2, 10, 0)).build());
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(10L).categoryId(2L).transactionType("EXPENSE")
+                .amount(new BigDecimal("250000.00")).transactionDate(LocalDateTime.of(2026, 12, 3, 10, 0)).build());
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(10L).destinationWalletId(20L).transactionType("TRANSFER")
+                .amount(new BigDecimal("500000.00")).transactionDate(LocalDateTime.of(2026, 12, 4, 10, 0)).build());
+
+        // 2. Act (When)
+        List<Object[]> rows = transactionRepository.aggregateByCategoryAndType(List.of(10L), null, null);
+
+        // 3. Assert (Then)
+        assertThat(rows).hasSize(1);
+        assertThat(((Number) rows.get(0)[0]).longValue()).isEqualTo(2L);
+        assertThat(rows.get(0)[1]).isEqualTo("EXPENSE");
+        assertThat((BigDecimal) rows.get(0)[2]).isEqualByComparingTo("350000.00");
+        assertThat(((Number) rows.get(0)[3]).longValue()).isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("Lọc giao dịch kết hợp categoryId và walletId -> Trả về đúng giao dịch khớp cả 2 điều kiện")
+    void findAllWithSpecification_byWalletAndCategory_shouldFilterAccurately() {
+        // 1. Arrange (Given)
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(10L).categoryId(2L).transactionType("EXPENSE")
+                .amount(new BigDecimal("45000.00")).transactionDate(LocalDateTime.of(2026, 12, 1, 9, 0)).note("Phở").build());
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(10L).categoryId(3L).transactionType("EXPENSE")
+                .amount(new BigDecimal("95000.00")).transactionDate(LocalDateTime.of(2026, 12, 1, 10, 0)).note("Xăng").build());
+
+        TransactionFilterRequest filter = TransactionFilterRequest.builder()
+                .walletId(10L)
+                .categoryId(3L)
+                .build();
+
+        // 2. Act (When)
+        Page<Transaction> result = transactionRepository.findAll(
+                TransactionSpecification.withFilters(List.of(10L), filter),
+                PageRequest.of(0, 10)
+        );
+
+        // 3. Assert (Then)
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.getContent().get(0).getNote()).isEqualTo("Xăng");
+    }
+
+    @Test
+    @DisplayName("Lọc giao dịch khi từ khóa không khớp -> Trả về trang rỗng")
+    void findAllWithSpecification_whenKeywordNotMatched_shouldReturnEmptyPage() {
+        // 1. Arrange (Given)
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(10L).categoryId(2L).transactionType("EXPENSE")
+                .amount(new BigDecimal("45000.00")).transactionDate(LocalDateTime.of(2026, 12, 1, 9, 0)).note("Phở bò").build());
+
+        TransactionFilterRequest filter = TransactionFilterRequest.builder().keyword("không tồn tại").build();
+
+        // 2. Act (When)
+        Page<Transaction> result = transactionRepository.findAll(
+                TransactionSpecification.withFilters(List.of(10L), filter),
+                PageRequest.of(0, 10)
+        );
+
+        // 3. Assert (Then)
+        assertThat(result.getTotalElements()).isZero();
+        assertThat(result.getContent()).isEmpty();
+    }
 }

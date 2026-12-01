@@ -164,4 +164,100 @@ class TransactionQueryServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("lớn hơn 0");
     }
+
+    @Test
+    @DisplayName("Tổng hợp tài chính khi chỉ có ví đã ngừng hoạt động -> Vẫn tính lịch sử giao dịch và totalWalletBalance = 0")
+    void getFinancialSummary_whenOnlyInactiveWallets_shouldIncludeHistoryAndZeroActiveBalance() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet inactiveWallet = Wallet.builder().walletId(10L).userId(userId).balance(new BigDecimal("900000.00")).isActive(false).build();
+        when(walletRepository.findByUserId(userId)).thenReturn(List.of(inactiveWallet));
+        when(transactionRepository.aggregateTotalsByType(eq(List.of(10L)), any(), any())).thenReturn(List.<Object[]>of(
+                new Object[]{"EXPENSE", new BigDecimal("250000.00"), 1L}
+        ));
+        when(transactionRepository.aggregateByCategoryAndType(eq(List.of(10L)), any(), any())).thenReturn(List.<Object[]>of(
+                new Object[]{2L, "EXPENSE", new BigDecimal("250000.00"), 1L}
+        ));
+        when(categoryRepository.findAllById(Set.of(2L))).thenReturn(List.of(
+                Category.builder().categoryId(2L).categoryName("Ăn uống").categoryType("EXPENSE").build()
+        ));
+
+        // 2. Act (When)
+        FinancialSummaryDTO summary = transactionQueryService.getFinancialSummary(userId, null, null);
+
+        // 3. Assert (Then)
+        assertThat(summary.getTotalWalletBalance()).isEqualByComparingTo("0");
+        assertThat(summary.getTotalExpense()).isEqualByComparingTo("250000.00");
+        assertThat(summary.getNetBalance()).isEqualByComparingTo("-250000.00");
+    }
+
+    @Test
+    @DisplayName("Tổng hợp tài chính khi danh mục null hoặc không tìm thấy -> Fallback tên an toàn")
+    void getFinancialSummary_whenCategoryMissingOrNull_shouldUseFallbackCategoryNames() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder().walletId(10L).userId(userId).balance(new BigDecimal("100000.00")).isActive(true).build();
+        when(walletRepository.findByUserId(userId)).thenReturn(List.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(eq(List.of(10L)), any(), any())).thenReturn(List.<Object[]>of(
+                new Object[]{"EXPENSE", new BigDecimal("300000.00"), 2L}
+        ));
+        when(transactionRepository.aggregateByCategoryAndType(eq(List.of(10L)), any(), any())).thenReturn(List.<Object[]>of(
+                new Object[]{null, "EXPENSE", new BigDecimal("200000.00"), 1L},
+                new Object[]{99L, "EXPENSE", new BigDecimal("100000.00"), 1L}
+        ));
+        when(categoryRepository.findAllById(Set.of(99L))).thenReturn(List.of());
+
+        // 2. Act (When)
+        FinancialSummaryDTO summary = transactionQueryService.getFinancialSummary(userId, null, null);
+
+        // 3. Assert (Then)
+        assertThat(summary.getCategoryBreakdown()).hasSize(2);
+        assertThat(summary.getCategoryBreakdown().get(0).getCategoryName()).isEqualTo("Không phân loại");
+        assertThat(summary.getCategoryBreakdown().get(1).getCategoryName()).isEqualTo("Danh mục #99");
+    }
+
+    @Test
+    @DisplayName("Tổng hợp tài chính khi chưa có giao dịch nào trên ví hiện có -> Trả về 0 an toàn không lỗi chia 0")
+    void getFinancialSummary_whenWalletHasNoTransactions_shouldReturnZeroTotals() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder().walletId(10L).userId(userId).balance(new BigDecimal("500000.00")).isActive(true).build();
+        when(walletRepository.findByUserId(userId)).thenReturn(List.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(eq(List.of(10L)), any(), any())).thenReturn(List.of());
+        when(transactionRepository.aggregateByCategoryAndType(eq(List.of(10L)), any(), any())).thenReturn(List.of());
+
+        // 2. Act (When)
+        FinancialSummaryDTO summary = transactionQueryService.getFinancialSummary(userId, null, null);
+
+        // 3. Assert (Then)
+        assertThat(summary.getTotalWalletBalance()).isEqualByComparingTo("500000.00");
+        assertThat(summary.getTotalIncome()).isEqualByComparingTo("0");
+        assertThat(summary.getTotalExpense()).isEqualByComparingTo("0");
+        assertThat(summary.getCategoryBreakdown()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("getTopExpenseCategories khi limit lớn hơn số danh mục chi -> Trả về toàn bộ danh mục chi hiện có")
+    void getTopExpenseCategories_whenLimitExceedsCount_shouldReturnAllExpenses() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder().walletId(10L).userId(userId).balance(new BigDecimal("500000.00")).isActive(true).build();
+        when(walletRepository.findByUserId(userId)).thenReturn(List.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(eq(List.of(10L)), any(), any())).thenReturn(List.<Object[]>of(
+                new Object[]{"EXPENSE", new BigDecimal("100000.00"), 1L}
+        ));
+        when(transactionRepository.aggregateByCategoryAndType(eq(List.of(10L)), any(), any())).thenReturn(List.<Object[]>of(
+                new Object[]{2L, "EXPENSE", new BigDecimal("100000.00"), 1L}
+        ));
+        when(categoryRepository.findAllById(Set.of(2L))).thenReturn(List.of(
+                Category.builder().categoryId(2L).categoryName("Ăn uống").categoryType("EXPENSE").build()
+        ));
+
+        // 2. Act (When)
+        List<CategorySummaryDTO> result = transactionQueryService.getTopExpenseCategories(userId, null, null, 10);
+
+        // 3. Assert (Then)
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getCategoryName()).isEqualTo("Ăn uống");
+    }
 }

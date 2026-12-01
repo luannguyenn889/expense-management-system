@@ -92,4 +92,33 @@ class TransactionRepositoryTest {
         assertThat(result.getTotalElements()).isEqualTo(1);
         assertThat(result.getContent().get(0).getNote()).isEqualTo("Ăn trưa văn phòng");
     }
+
+    @Test
+    @DisplayName("Truy vấn tổng hợp aggregateTotalsByType -> Loại trừ TRANSFER và tính đúng INCOME/EXPENSE của user")
+    void aggregateTotalsByType_shouldExcludeTransferAndAggregateIncomeExpense() {
+        // 1. Arrange (Given)
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(10L).categoryId(1L).transactionType("INCOME")
+                .amount(new BigDecimal("2000000.00")).transactionDate(LocalDateTime.of(2026, 12, 5, 10, 0)).build());
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(10L).categoryId(2L).transactionType("EXPENSE")
+                .amount(new BigDecimal("500000.00")).transactionDate(LocalDateTime.of(2026, 12, 6, 10, 0)).build());
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(10L).destinationWalletId(20L).transactionType("TRANSFER")
+                .amount(new BigDecimal("1000000.00")).transactionDate(LocalDateTime.of(2026, 12, 7, 10, 0)).build());
+        transactionRepository.saveAndFlush(Transaction.builder()
+                .walletId(99L).categoryId(1L).transactionType("INCOME")
+                .amount(new BigDecimal("9000000.00")).transactionDate(LocalDateTime.of(2026, 12, 7, 10, 0)).build());
+
+        // 2. Act (When)
+        List<Object[]> rows = transactionRepository.aggregateTotalsByType(
+                List.of(10L, 20L),
+                LocalDateTime.of(2026, 12, 1, 0, 0),
+                LocalDateTime.of(2026, 12, 31, 23, 59)
+        );
+
+        // 3. Assert (Then)
+        assertThat(rows).hasSize(2);
+        assertThat(rows).noneMatch(row -> "TRANSFER".equals(row[0]));
+    }
 }

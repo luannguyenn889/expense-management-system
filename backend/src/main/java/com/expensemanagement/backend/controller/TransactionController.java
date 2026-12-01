@@ -5,9 +5,11 @@ import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
 import com.expensemanagement.backend.DTO.response.ApiResponse;
+import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
 import com.expensemanagement.backend.DTO.response.TransactionPageResponse;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
 import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
+import com.expensemanagement.backend.service.TransactionQueryService;
 import com.expensemanagement.backend.service.TransactionService;
 import com.expensemanagement.backend.util.SecurityUtils;
 import jakarta.validation.Valid;
@@ -23,9 +25,14 @@ import java.time.LocalDateTime;
 public class TransactionController {
 
     private final TransactionService transactionService;
+    private final TransactionQueryService transactionQueryService;
 
-    public TransactionController(TransactionService transactionService) {
+    public TransactionController(
+            TransactionService transactionService,
+            TransactionQueryService transactionQueryService
+    ) {
         this.transactionService = transactionService;
+        this.transactionQueryService = transactionQueryService;
     }
 
     /**
@@ -106,5 +113,18 @@ public class TransactionController {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         TransactionResponse response = transactionService.getTransactionById(currentUserId, transactionId);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
+     * [CNTT46-61] Tổng hợp dữ liệu tài chính chuẩn bị cho tích hợp AI ở Sprint 3.
+     */
+    @GetMapping("/summary")
+    public ResponseEntity<ApiResponse<FinancialSummaryDTO>> getFinancialSummary(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime toDate
+    ) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        FinancialSummaryDTO summary = transactionQueryService.getFinancialSummary(currentUserId, fromDate, toDate);
+        return ResponseEntity.ok(ApiResponse.success(summary));
     }
 }

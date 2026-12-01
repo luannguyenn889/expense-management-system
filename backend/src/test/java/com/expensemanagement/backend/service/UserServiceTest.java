@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.request.UserCreationRequest;
+import com.expensemanagement.backend.DTO.request.ChangePasswordRequest;
 import com.expensemanagement.backend.DTO.request.UserUpdateRequest;
 import com.expensemanagement.backend.DTO.response.UserResponse;
 import com.expensemanagement.backend.entity.User;
@@ -539,4 +540,61 @@ class UserServiceTest {
         verify(userRepository, never()).save(any(User.class));
     }
 
+    @Test
+    void changePassword_shouldVerifyCurrentPasswordAndStoreEncodedPassword() {
+        User user = User.builder()
+                .userId(12L)
+                .passwordHash("old-hash")
+                .build();
+        ChangePasswordRequest request = ChangePasswordRequest.builder()
+                .currentPassword("old-password")
+                .newPassword("new-password")
+                .confirmPassword("new-password")
+                .build();
+        when(userRepository.findById(12L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("old-password", "old-hash")).thenReturn(true);
+        when(passwordEncoder.encode("new-password")).thenReturn("new-hash");
+        when(userRepository.save(user)).thenReturn(user);
+
+        userService.changePassword(12L, request);
+
+        assertThat(user.getPasswordHash()).isEqualTo("new-hash");
+        verify(passwordEncoder).matches("old-password", "old-hash");
+        verify(passwordEncoder).encode("new-password");
+    }
+
+    @Test
+    void changePassword_whenCurrentPasswordIsWrong_shouldNotChangePassword() {
+        User user = User.builder().userId(12L).passwordHash("old-hash").build();
+        ChangePasswordRequest request = ChangePasswordRequest.builder()
+                .currentPassword("wrong-password")
+                .newPassword("new-password")
+                .confirmPassword("new-password")
+                .build();
+        when(userRepository.findById(12L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong-password", "old-hash")).thenReturn(false);
+
+        assertThatThrownBy(() -> userService.changePassword(12L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Mật khẩu hiện tại không chính xác");
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void changePassword_whenConfirmationDoesNotMatch_shouldNotChangePassword() {
+        User user = User.builder().userId(12L).passwordHash("old-hash").build();
+        ChangePasswordRequest request = ChangePasswordRequest.builder()
+                .currentPassword("old-password")
+                .newPassword("new-password")
+                .confirmPassword("different-password")
+                .build();
+        when(userRepository.findById(12L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("old-password", "old-hash")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.changePassword(12L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Mật khẩu xác nhận không khớp");
+        verify(passwordEncoder, never()).encode(anyString());
+        verify(userRepository, never()).save(any(User.class));
+    }
 }

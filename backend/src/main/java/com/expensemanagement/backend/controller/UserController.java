@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.controller;
 
 import com.expensemanagement.backend.DTO.request.UserCreationRequest;
+import com.expensemanagement.backend.DTO.request.ChangePasswordRequest;
 import com.expensemanagement.backend.DTO.request.UserUpdateRequest;
 import com.expensemanagement.backend.DTO.response.ApiResponse;
 import com.expensemanagement.backend.DTO.response.UserResponse;
@@ -44,6 +45,13 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserResponse>> updateCurrentUser(@Valid @RequestBody UserUpdateRequest request) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         return ResponseEntity.ok(ApiResponse.success(userService.updateUser(currentUserId, request)));
+    }
+
+    @PostMapping("/me/change-password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        userService.changePassword(currentUserId, request);
+        return ResponseEntity.ok(ApiResponse.success(null));
     }
 
     @DeleteMapping("/{userId}")

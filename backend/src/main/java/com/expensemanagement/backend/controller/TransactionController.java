@@ -1,5 +1,6 @@
 package com.expensemanagement.backend.controller;
 
+import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
 import com.expensemanagement.backend.DTO.response.ApiResponse;
@@ -46,5 +47,18 @@ public class TransactionController {
         TransactionResponse response = transactionService.depositToWallet(currentUserId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.created("Nạp tiền vào ví thành công", response));
+    }
+
+    /**
+     * [CNTT46-59] Chỉnh sửa thông tin giao dịch và cập nhật số dư ví tương ứng.
+     */
+    @PutMapping("/{transactionId}")
+    public ResponseEntity<ApiResponse<TransactionResponse>> updateTransaction(
+            @PathVariable Long transactionId,
+            @Valid @RequestBody TransactionUpdateRequest request
+    ) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        TransactionResponse response = transactionService.updateTransaction(currentUserId, transactionId, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

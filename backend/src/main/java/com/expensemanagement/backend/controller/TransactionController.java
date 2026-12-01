@@ -1,17 +1,22 @@
 package com.expensemanagement.backend.controller;
 
+import com.expensemanagement.backend.DTO.request.TransactionFilterRequest;
 import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
 import com.expensemanagement.backend.DTO.response.ApiResponse;
+import com.expensemanagement.backend.DTO.response.TransactionPageResponse;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
 import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
 import com.expensemanagement.backend.service.TransactionService;
 import com.expensemanagement.backend.util.SecurityUtils;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/v1/transactions")
@@ -59,6 +64,47 @@ public class TransactionController {
     ) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         TransactionResponse response = transactionService.updateTransaction(currentUserId, transactionId, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
+     * [CNTT46-60] Xem lịch sử và lọc giao dịch theo ví, danh mục, loại, thời gian, từ khóa.
+     */
+    @GetMapping
+    public ResponseEntity<ApiResponse<TransactionPageResponse>> getTransactionHistory(
+            @RequestParam(required = false) Long walletId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String transactionType,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime toDate,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        TransactionFilterRequest filter = TransactionFilterRequest.builder()
+                .walletId(walletId)
+                .categoryId(categoryId)
+                .transactionType(transactionType)
+                .fromDate(fromDate)
+                .toDate(toDate)
+                .keyword(keyword)
+                .page(page)
+                .size(size)
+                .build();
+        TransactionPageResponse response = transactionService.getTransactionHistory(currentUserId, filter);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
+     * [CNTT46-60] Xem chi tiết một giao dịch.
+     */
+    @GetMapping("/{transactionId}")
+    public ResponseEntity<ApiResponse<TransactionResponse>> getTransactionById(
+            @PathVariable Long transactionId
+    ) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        TransactionResponse response = transactionService.getTransactionById(currentUserId, transactionId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

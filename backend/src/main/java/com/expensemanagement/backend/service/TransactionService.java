@@ -1,8 +1,10 @@
 package com.expensemanagement.backend.service;
 
+import com.expensemanagement.backend.DTO.request.TransactionFilterRequest;
 import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
+import com.expensemanagement.backend.DTO.response.TransactionPageResponse;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
 import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
 import com.expensemanagement.backend.entity.Category;
@@ -13,11 +15,18 @@ import com.expensemanagement.backend.exception.UnauthorizedException;
 import com.expensemanagement.backend.repository.CategoryRepository;
 import com.expensemanagement.backend.repository.TransactionRepository;
 import com.expensemanagement.backend.repository.WalletRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class TransactionService {
@@ -260,6 +269,132 @@ public class TransactionService {
                     .orElse(null);
         }
         return null;
+    }
+
+    /**
+     * [CNTT46-60] Xem lịch sử và lọc giao dịch theo ví, danh mục, loại, khoảng thời gian, từ khóa.
+     */
+    @Transactional(readOnly = true)
+    public TransactionPageResponse getTransactionHistory(Long userId, TransactionFilterRequest filter) {
+        requireAuthenticatedUser(userId);
+
+        TransactionFilterRequest effectiveFilter = filter != null ? filter : TransactionFilterRequest.builder().build();
+        validateFilterRequest(effectiveFilter);
+
+        List<Wallet> userWallets = walletRepository.findByUserId(userId);
+        Map<Long, Wallet> walletMap = userWallets.stream()
+                .collect(Collectors.toMap(Wallet::getWalletId, Function.identity()));
+
+        if (effectiveFilter.getWalletId() != null && !walletMap.containsKey(effectiveFilter.getWalletId())) {
+            Wallet requestedWallet = walletRepository.findById(effectiveFilter.getWalletId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Ví không tồn tại"));
+            if (!userId.equals(requestedWallet.getUserId())) {
+                throw new UnauthorizedException("Bạn không có quyền xem giao dịch của ví này");
+            }
+        }
+
+        if (userWallets.isEmpty()) {
+            return TransactionPageResponse.builder()
+                    .items(List.of())
+                    .page(effectiveFilter.getPage())
+                    .size(effectiveFilter.getSize())
+                    .totalElements(0L)
+                    .totalPages(0)
+                    .build();
+        }
+
+        List<Long> userWalletIds = new ArrayList<>(walletMap.keySet());
+        Specification<Transaction> specification = TransactionSpecification.withFilters(userWalletIds, effectiveFilter);
+        PageRequest pageable = PageRequest.of(
+                effectiveFilter.getPage(),
+                effectiveFilter.getSize(),
+                Sort.by(Sort.Order.desc("transactionDate"), Sort.Order.desc("createdAt"))
+        );
+
+        Page<Transaction> pageResult = transactionRepository.findAll(specification, pageable);
+        Set<Long> categoryIds = pageResult.getContent().stream()
+                .map(Transaction::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Long, String> categoryNameMap = categoryIds.isEmpty()
+                ? Collections.emptyMap()
+                : categoryRepository.findAllById(categoryIds).stream()
+                        .collect(Collectors.toMap(Category::getCategoryId, Category::getCategoryName));
+
+        List<TransactionResponse> items = pageResult.getContent().stream()
+                .map(tx -> {
+                    Wallet source = walletMap.get(tx.getWalletId());
+                    Wallet dest = tx.getDestinationWalletId() != null ? walletMap.get(tx.getDestinationWalletId()) : null;
+                    String categoryName = tx.getCategoryId() != null ? categoryNameMap.get(tx.getCategoryId()) : null;
+                    return mapToTransactionResponse(
+                            tx,
+                            source != null ? source.getWalletName() : null,
+                            dest != null ? dest.getWalletName() : null,
+                            categoryName
+                    );
+                })
+                .toList();
+
+        return TransactionPageResponse.builder()
+                .items(items)
+                .page(pageResult.getNumber())
+                .size(pageResult.getSize())
+                .totalElements(pageResult.getTotalElements())
+                .totalPages(pageResult.getTotalPages())
+                .build();
+    }
+
+    /**
+     * [CNTT46-60] Lấy chi tiết một giao dịch thuộc quyền sở hữu của người dùng hiện tại.
+     */
+    @Transactional(readOnly = true)
+    public TransactionResponse getTransactionById(Long userId, Long transactionId) {
+        requireAuthenticatedUser(userId);
+        if (transactionId == null) {
+            throw new IllegalArgumentException("Mã giao dịch không được để trống");
+        }
+
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Giao dịch không tồn tại"));
+
+        Wallet sourceWallet = walletRepository.findById(transaction.getWalletId())
+                .orElseThrow(() -> new ResourceNotFoundException("Ví giao dịch không tồn tại"));
+        if (!userId.equals(sourceWallet.getUserId())) {
+            throw new UnauthorizedException("Bạn không có quyền xem giao dịch này");
+        }
+
+        String destWalletName = transaction.getDestinationWalletId() != null
+                ? walletRepository.findById(transaction.getDestinationWalletId())
+                        .map(Wallet::getWalletName)
+                        .orElse(null)
+                : null;
+        String categoryName = transaction.getCategoryId() != null
+                ? categoryRepository.findById(transaction.getCategoryId())
+                        .map(Category::getCategoryName)
+                        .orElse(null)
+                : null;
+
+        return mapToTransactionResponse(transaction, sourceWallet.getWalletName(), destWalletName, categoryName);
+    }
+
+    private void validateFilterRequest(TransactionFilterRequest filter) {
+        if (filter.getPage() < 0) {
+            throw new IllegalArgumentException("Số trang phải lớn hơn hoặc bằng 0");
+        }
+        if (filter.getSize() < 1 || filter.getSize() > 100) {
+            throw new IllegalArgumentException("Kích thước trang phải nằm trong khoảng từ 1 đến 100");
+        }
+        if (filter.getFromDate() != null && filter.getToDate() != null
+                && filter.getFromDate().isAfter(filter.getToDate())) {
+            throw new IllegalArgumentException("Thời gian bắt đầu không được sau thời gian kết thúc");
+        }
+        if (filter.getTransactionType() != null && !filter.getTransactionType().isBlank()) {
+            String normalized = filter.getTransactionType().trim().toUpperCase(Locale.ROOT);
+            if (!TYPE_INCOME.equals(normalized) && !TYPE_EXPENSE.equals(normalized) && !TYPE_TRANSFER.equals(normalized)) {
+                throw new IllegalArgumentException("Loại giao dịch không hợp lệ. Chỉ chấp nhận INCOME, EXPENSE hoặc TRANSFER");
+            }
+        }
     }
 
     protected Category resolveDepositCategory(Long userId, Long categoryId) {

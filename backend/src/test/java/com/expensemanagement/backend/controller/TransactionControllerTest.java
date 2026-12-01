@@ -1,8 +1,10 @@
 package com.expensemanagement.backend.controller;
 
+import com.expensemanagement.backend.DTO.request.TransactionFilterRequest;
 import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
+import com.expensemanagement.backend.DTO.response.TransactionPageResponse;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
 import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
 import com.expensemanagement.backend.exception.ResourceNotFoundException;
@@ -20,10 +22,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -266,5 +270,68 @@ class TransactionControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/transactions kèm filter hợp lệ -> Trả về HTTP 200 OK và danh sách phân trang")
+    void getTransactionHistory_withValidFilters_shouldReturn200Ok() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        TransactionResponse item = TransactionResponse.builder()
+                .transactionId(100L)
+                .walletId(10L)
+                .walletName("Ví Tiền Mặt")
+                .categoryName("Ăn uống")
+                .transactionType("EXPENSE")
+                .amount(new BigDecimal("50000.00"))
+                .note("Cà phê")
+                .build();
+        TransactionPageResponse mockPage = TransactionPageResponse.builder()
+                .items(List.of(item))
+                .page(0)
+                .size(20)
+                .totalElements(1)
+                .totalPages(1)
+                .build();
+
+        when(transactionService.getTransactionHistory(eq(userId), any(TransactionFilterRequest.class)))
+                .thenReturn(mockPage);
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(get("/api/v1/transactions")
+                        .header("Authorization", "Bearer " + token)
+                        .param("walletId", "10")
+                        .param("transactionType", "EXPENSE")
+                        .param("keyword", "cà phê"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].transactionId").value(100))
+                .andExpect(jsonPath("$.data.items[0].walletName").value("Ví Tiền Mặt"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/transactions/{id} hợp lệ -> Trả về HTTP 200 OK")
+    void getTransactionById_withValidId_shouldReturn200Ok() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        TransactionResponse item = TransactionResponse.builder()
+                .transactionId(100L)
+                .walletId(10L)
+                .walletName("Ví Tiền Mặt")
+                .transactionType("INCOME")
+                .amount(new BigDecimal("100000.00"))
+                .build();
+
+        when(transactionService.getTransactionById(userId, 100L)).thenReturn(item);
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(get("/api/v1/transactions/100")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.transactionId").value(100));
     }
 }

@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.controller;
 
 import com.expensemanagement.backend.DTO.request.UserCreationRequest;
+import com.expensemanagement.backend.DTO.request.ChangePasswordRequest;
 import com.expensemanagement.backend.DTO.request.UserUpdateRequest;
 import com.expensemanagement.backend.DTO.response.UserResponse;
 import com.expensemanagement.backend.exception.DuplicateResourceException;
@@ -323,4 +324,22 @@ class UserControllerTest {
         verify(userService).updateUser(eq(userId), any(UserUpdateRequest.class));
     }
 
+    @Test
+    void changePassword_shouldUseAuthenticatedUserId() throws Exception {
+        Long userId = 21L;
+        ChangePasswordRequest request = ChangePasswordRequest.builder()
+                .currentPassword("old-password")
+                .newPassword("new-password")
+                .confirmPassword("new-password")
+                .build();
+
+        mockMvc.perform(post("/api/v1/users/me/change-password")
+                        .header("Authorization", "Bearer " + jwtTokenProvider.generateToken(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        verify(userService).changePassword(eq(userId), any(ChangePasswordRequest.class));
+    }
 }

@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.request.UserCreationRequest;
+import com.expensemanagement.backend.DTO.request.ChangePasswordRequest;
 import com.expensemanagement.backend.DTO.request.UserUpdateRequest;
 import com.expensemanagement.backend.DTO.response.UserResponse;
 import com.expensemanagement.backend.entity.User;
@@ -87,6 +88,22 @@ public class UserService {
         user.setUsername(normalizedUsername);
         user.setFullName(request.getFullName().trim());
         return mapToUserResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + userId));
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác");
+        }
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new IllegalArgumentException("Mật khẩu xác nhận không khớp");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
     }
 
     public User findByEmail(String email) {

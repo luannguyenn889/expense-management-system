@@ -94,7 +94,8 @@ CREATE TABLE categories (
 CREATE TABLE transactions (
     transaction_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     wallet_id BIGINT NOT NULL,
-    category_id BIGINT NOT NULL,
+    destination_wallet_id BIGINT NULL,
+    category_id BIGINT NULL,
     transaction_type VARCHAR(10) NOT NULL,
     amount DECIMAL(15,2) NOT NULL,
     transaction_date DATETIME NOT NULL,
@@ -107,18 +108,25 @@ CREATE TABLE transactions (
         FOREIGN KEY (wallet_id)
         REFERENCES wallets(wallet_id),
 
+    CONSTRAINT fk_transactions_dest_wallet
+        FOREIGN KEY (destination_wallet_id)
+        REFERENCES wallets(wallet_id),
+
     CONSTRAINT fk_transactions_categories
         FOREIGN KEY (category_id)
         REFERENCES categories(category_id),
 
     CONSTRAINT chk_transactions_type
-        CHECK (transaction_type IN ('INCOME', 'EXPENSE')),
+        CHECK (transaction_type IN ('INCOME', 'EXPENSE', 'TRANSFER')),
 
     CONSTRAINT chk_transactions_amount
         CHECK (amount > 0),
 
     INDEX idx_transactions_wallet_date
         (wallet_id, transaction_date),
+
+    INDEX idx_transactions_dest_wallet
+        (destination_wallet_id),
 
     INDEX idx_transactions_category
         (category_id),

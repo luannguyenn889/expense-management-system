@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { TransactionService } from '../../../core/services/transaction.service';
 import { WalletService } from '../../../core/services/wallet.service';
 import { WalletList } from './wallet-list';
 
@@ -19,7 +20,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -41,7 +46,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -73,7 +82,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -100,7 +113,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -122,7 +139,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -144,7 +165,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -166,7 +191,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -188,7 +217,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -214,7 +247,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -238,7 +275,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -262,7 +303,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -287,7 +332,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -312,7 +361,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -341,7 +394,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);
@@ -371,7 +428,11 @@ describe('WalletList Component (15 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WalletList],
-      providers: [provideRouter([]), { provide: WalletService, useValue: walletService }],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: TransactionService, useValue: { transferBetweenWallets: vi.fn() } },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(WalletList);

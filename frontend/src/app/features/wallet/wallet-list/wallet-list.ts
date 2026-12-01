@@ -16,12 +16,13 @@ import { getErrorMessage } from '../../../core/utils/error-message.util';
 import { getWalletTypeIcon, getWalletTypeLabel } from '../../../core/utils/wallet-type.util';
 import { CurrencyVndPipe } from '../../../shared/pipes/currency-vnd.pipe';
 import { WalletCreateForm } from '../wallet-create-form/wallet-create-form';
+import { WalletTransferForm } from '../wallet-transfer-form/wallet-transfer-form';
 
 type WalletAction = 'deactivate' | 'delete';
 
 @Component({
   selector: 'app-wallet-list',
-  imports: [CurrencyVndPipe, WalletCreateForm, RouterLink],
+  imports: [CurrencyVndPipe, WalletCreateForm, WalletTransferForm, RouterLink],
   templateUrl: './wallet-list.html',
   styleUrls: ['./wallet-list.css', './wallet-actions.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,6 +67,10 @@ export class WalletList implements OnInit {
   }
 
   protected onWalletCreated(): void {
+    this.loadWallets();
+  }
+
+  protected onTransferCompleted(): void {
     this.loadWallets();
   }
 

@@ -84,8 +84,20 @@ public class UserService {
             throw new DuplicateResourceException("Tên đăng nhập đã được sử dụng");
         }
 
+        String normalizedEmail = user.getEmail();
+        if (request.getEmail() != null) {
+            normalizedEmail = request.getEmail().trim().toLowerCase();
+            if (!normalizedEmail.equalsIgnoreCase(user.getEmail())
+                    && userRepository.existsByEmailIgnoreCaseAndUserIdNot(normalizedEmail, userId)) {
+                throw new DuplicateResourceException("Email đã được sử dụng");
+            }
+        }
+
         user.setUsername(normalizedUsername);
         user.setFullName(request.getFullName().trim());
+        if (request.getEmail() != null) {
+            user.setEmail(normalizedEmail);
+        }
         return mapToUserResponse(userRepository.save(user));
     }
 

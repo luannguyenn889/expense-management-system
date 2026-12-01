@@ -302,6 +302,7 @@ class UserControllerTest {
         UserUpdateRequest request = UserUpdateRequest.builder()
                 .username("newname")
                 .fullName("Nguyễn An")
+                .email("new@example.com")
                 .build();
         when(userService.updateUser(eq(userId), any(UserUpdateRequest.class)))
                 .thenReturn(UserResponse.builder()

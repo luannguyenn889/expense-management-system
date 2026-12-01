@@ -27,6 +27,13 @@ export const routes: Routes = [
           import('./features/wallet/wallet-list/wallet-list').then((module) => module.WalletList),
       },
       {
+        path: 'transactions',
+        loadComponent: () =>
+          import('./features/transaction/transaction-history/transaction-history').then(
+            (module) => module.TransactionHistory,
+          ),
+      },
+      {
         path: 'categories',
         loadComponent: () =>
           import('./features/category/category-list/category-list').then(

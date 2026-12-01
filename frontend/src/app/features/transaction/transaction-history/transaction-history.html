@@ -1,0 +1,319 @@
+<section class="tx-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">QUẢN LÝ GIAO DỊCH</p>
+      <h1>Sổ giao dịch &amp; Nạp tiền</h1>
+      <p class="page-description">
+        Theo dõi lịch sử thu chi, chuyển tiền giữa các ví, nạp thêm tiền và chỉnh sửa giao dịch.
+      </p>
+    </div>
+
+    <div class="heading-actions">
+      <a class="secondary-link" routerLink="/wallets">
+        <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
+        Chuyển tiền ví
+      </a>
+      <button type="button" class="primary-btn" (click)="openDepositModal()">
+        <span class="material-symbols-outlined" aria-hidden="true">add_card</span>
+        Nạp tiền vào ví
+      </button>
+    </div>
+  </header>
+
+  @if (feedback(); as msg) {
+    <div
+      class="feedback-banner"
+      [class.feedback-success]="msg.type === 'success'"
+      [class.feedback-error]="msg.type === 'error'"
+      role="status"
+    >
+      <span>{{ msg.message }}</span>
+    </div>
+  }
+
+  <section class="filter-card" aria-label="Bộ lọc giao dịch">
+    <form class="filter-grid" [formGroup]="filterForm" (ngSubmit)="onFilterSubmit()">
+      <label class="filter-field">
+        <span>Ví</span>
+        <select formControlName="walletId">
+          <option [ngValue]="null">Tất cả ví</option>
+          @for (wallet of wallets(); track wallet.walletId) {
+            <option [ngValue]="wallet.walletId">{{ wallet.walletName }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="filter-field">
+        <span>Danh mục</span>
+        <select formControlName="categoryId">
+          <option [ngValue]="null">Tất cả danh mục</option>
+          @for (category of categories(); track category.categoryId) {
+            <option [ngValue]="category.categoryId">{{ category.categoryName }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="filter-field">
+        <span>Loại giao dịch</span>
+        <select formControlName="transactionType">
+          <option value="">Tất cả loại</option>
+          <option value="INCOME">Thu nhập</option>
+          <option value="EXPENSE">Chi tiêu</option>
+          <option value="TRANSFER">Chuyển tiền</option>
+        </select>
+      </label>
+
+      <label class="filter-field">
+        <span>Từ ngày</span>
+        <input type="date" formControlName="fromDate" />
+      </label>
+
+      <label class="filter-field">
+        <span>Đến ngày</span>
+        <input type="date" formControlName="toDate" />
+      </label>
+
+      <label class="filter-field">
+        <span>Từ khóa ghi chú</span>
+        <input type="search" formControlName="keyword" placeholder="Tìm theo ghi chú..." />
+      </label>
+
+      <div class="filter-actions">
+        <button type="submit" class="primary-btn">Lọc giao dịch</button>
+        <button type="button" class="secondary-btn" (click)="resetFilters()">Đặt lại</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="history-card" aria-labelledby="history-list-title">
+    <div class="panel-heading">
+      <div>
+        <h2 id="history-list-title">Lịch sử giao dịch</h2>
+        <p>Tổng cộng {{ totalElements() }} giao dịch</p>
+      </div>
+    </div>
+
+    @if (isLoading()) {
+      <div class="state-box" role="status">Đang tải lịch sử giao dịch...</div>
+    } @else if (errorMessage()) {
+      <div class="state-box error-text" role="alert">
+        <p>{{ errorMessage() }}</p>
+        <button type="button" class="secondary-btn" (click)="loadTransactions()">Thử lại</button>
+      </div>
+    } @else if (transactions().length === 0) {
+      <div class="state-box">
+        <span class="empty-icon material-symbols-outlined" aria-hidden="true">receipt_long</span>
+        <h3>Chưa có giao dịch phù hợp</h3>
+        <p>Thử thay đổi bộ lọc hoặc bấm "Nạp tiền vào ví" để tạo giao dịch đầu tiên.</p>
+      </div>
+    } @else {
+      <ul class="tx-list">
+        @for (tx of transactions(); track tx.transactionId) {
+          <li class="tx-item">
+            <span
+              class="tx-icon material-symbols-outlined"
+              [class.icon-income]="tx.transactionType === 'INCOME'"
+              [class.icon-expense]="tx.transactionType === 'EXPENSE'"
+              [class.icon-transfer]="tx.transactionType === 'TRANSFER'"
+              aria-hidden="true"
+            >
+              {{
+                tx.transactionType === 'INCOME'
+                  ? 'south_west'
+                  : tx.transactionType === 'EXPENSE'
+                    ? 'north_east'
+                    : 'swap_horiz'
+              }}
+            </span>
+
+            <div class="tx-main">
+              <div class="tx-top-line">
+                <strong>
+                  @if (tx.transactionType === 'TRANSFER') {
+                    {{ tx.walletName || 'Ví nguồn' }} → {{ tx.destinationWalletName || 'Ví đích' }}
+                  } @else {
+                    {{ tx.categoryName || getTypeLabel(tx.transactionType) }}
+                  }
+                </strong>
+                <span
+                  class="type-pill"
+                  [class.pill-income]="tx.transactionType === 'INCOME'"
+                  [class.pill-expense]="tx.transactionType === 'EXPENSE'"
+                  [class.pill-transfer]="tx.transactionType === 'TRANSFER'"
+                >
+                  {{ getTypeLabel(tx.transactionType) }}
+                </span>
+              </div>
+              <p class="tx-meta">
+                <span>{{ tx.walletName || 'Ví #' + tx.walletId }}</span>
+                <span>·</span>
+                <span>{{ formatTransactionDate(tx.transactionDate) }}</span>
+                @if (tx.note) {
+                  <span>·</span>
+                  <span>{{ tx.note }}</span>
+                }
+              </p>
+            </div>
+
+            <div class="tx-right">
+              <strong
+                class="tx-amount"
+                [class.amount-income]="tx.transactionType === 'INCOME'"
+                [class.amount-expense]="tx.transactionType === 'EXPENSE'"
+                [class.amount-transfer]="tx.transactionType === 'TRANSFER'"
+              >
+                {{
+                  tx.transactionType === 'INCOME'
+                    ? '+'
+                    : tx.transactionType === 'EXPENSE'
+                      ? '-'
+                      : ''
+                }}{{ tx.amount | currencyVnd }}
+              </strong>
+              <button
+                type="button"
+                class="edit-btn"
+                [attr.aria-label]="'Sửa giao dịch ' + tx.transactionId"
+                (click)="openEditModal(tx)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                <span>Sửa</span>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (totalPages() > 1) {
+        <div class="pagination-bar">
+          <button
+            type="button"
+            class="secondary-btn"
+            [disabled]="page() <= 0"
+            (click)="goToPage(page() - 1)"
+          >
+            Trang trước
+          </button>
+          <span>Trang {{ page() + 1 }} / {{ totalPages() }}</span>
+          <button
+            type="button"
+            class="secondary-btn"
+            [disabled]="page() + 1 >= totalPages()"
+            (click)="goToPage(page() + 1)"
+          >
+            Trang sau
+          </button>
+        </div>
+      }
+    }
+  </section>
+
+  @if (showDepositModal()) {
+    <div class="modal-backdrop" (click)="closeDepositModal()">
+      <section
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="deposit-modal-title"
+        (click)="$event.stopPropagation()"
+      >
+        <h2 id="deposit-modal-title">Nạp tiền vào ví</h2>
+        <form class="modal-form" [formGroup]="depositForm" (ngSubmit)="onDepositSubmit()">
+          <label class="filter-field">
+            <span>Ví nhận tiền</span>
+            <select formControlName="walletId">
+              <option [ngValue]="null">-- Chọn ví --</option>
+              @for (wallet of activeWallets(); track wallet.walletId) {
+                <option [ngValue]="wallet.walletId">
+                  {{ wallet.walletName }} ({{ wallet.balance | currencyVnd }})
+                </option>
+              }
+            </select>
+          </label>
+
+          <label class="filter-field">
+            <span>Số tiền nạp (VND)</span>
+            <input type="number" min="1" formControlName="amount" placeholder="Ví dụ: 500000" />
+            @if (depositForm.controls.amount.touched && depositForm.controls.amount.invalid) {
+              <small class="error-text">Số tiền nạp phải lớn hơn 0.</small>
+            }
+          </label>
+
+          <label class="filter-field">
+            <span>Danh mục Thu (để trống sẽ dùng mặc định "Nạp tiền")</span>
+            <select formControlName="categoryId">
+              <option [ngValue]="null">Mặc định (Nạp tiền)</option>
+              @for (category of incomeCategories(); track category.categoryId) {
+                <option [ngValue]="category.categoryId">{{ category.categoryName }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="filter-field">
+            <span>Ghi chú</span>
+            <input type="text" formControlName="note" placeholder="Ví dụ: Nạp tiền mặt vào ví" />
+          </label>
+
+          <div class="modal-actions">
+            <button type="button" class="secondary-btn" (click)="closeDepositModal()">Hủy</button>
+            <button type="submit" class="primary-btn" [disabled]="isSubmittingModal()">
+              {{ isSubmittingModal() ? 'Đang nạp...' : 'Xác nhận nạp tiền' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (editingTransaction(); as target) {
+    <div class="modal-backdrop" (click)="closeEditModal()">
+      <section
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-tx-modal-title"
+        (click)="$event.stopPropagation()"
+      >
+        <h2 id="edit-tx-modal-title">Chỉnh sửa giao dịch</h2>
+        <form class="modal-form" [formGroup]="editForm" (ngSubmit)="onEditSubmit()">
+          <label class="filter-field">
+            <span>Số tiền (VND)</span>
+            <input type="number" min="1" formControlName="amount" />
+            @if (editForm.controls.amount.touched && editForm.controls.amount.invalid) {
+              <small class="error-text">Số tiền phải lớn hơn 0.</small>
+            }
+          </label>
+
+          @if (target.transactionType !== 'TRANSFER') {
+            <label class="filter-field">
+              <span>Danh mục</span>
+              <select formControlName="categoryId">
+                <option [ngValue]="null">-- Giữ nguyên danh mục --</option>
+                @for (category of editCategoryOptions(); track category.categoryId) {
+                  <option [ngValue]="category.categoryId">{{ category.categoryName }}</option>
+                }
+              </select>
+            </label>
+          }
+
+          <label class="filter-field">
+            <span>Thời gian giao dịch</span>
+            <input type="datetime-local" formControlName="transactionDate" />
+          </label>
+
+          <label class="filter-field">
+            <span>Ghi chú</span>
+            <input type="text" formControlName="note" placeholder="Nhập ghi chú..." />
+          </label>
+
+          <div class="modal-actions">
+            <button type="button" class="secondary-btn" (click)="closeEditModal()">Hủy</button>
+            <button type="submit" class="primary-btn" [disabled]="isSubmittingModal()">
+              {{ isSubmittingModal() ? 'Đang lưu...' : 'Lưu thay đổi' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+</section>

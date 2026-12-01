@@ -1,8 +1,10 @@
 package com.expensemanagement.backend.service;
 
+import com.expensemanagement.backend.DTO.request.TransactionFilterRequest;
 import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
+import com.expensemanagement.backend.DTO.response.TransactionPageResponse;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
 import com.expensemanagement.backend.DTO.response.WalletTransferResponse;
 import com.expensemanagement.backend.entity.Category;
@@ -20,9 +22,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -552,5 +558,83 @@ class TransactionServiceTest {
         // 2. Act & 3. Assert (When & Then)
         assertThatThrownBy(() -> transactionService.updateTransaction(1L, 999L, request))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("Xem lịch sử giao dịch -> Map đúng tên ví nguồn, ví đích và tên danh mục")
+    @SuppressWarnings("unchecked")
+    void getTransactionHistory_withUserWallets_shouldReturnMappedPageResponse() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet1 = Wallet.builder().walletId(10L).userId(userId).walletName("Ví Tiền Mặt").isActive(true).build();
+        Wallet wallet2 = Wallet.builder().walletId(20L).userId(userId).walletName("Ví Ngân Hàng").isActive(false).build();
+        Category category = Category.builder().categoryId(3L).categoryName("Ăn uống").categoryType("EXPENSE").build();
+
+        Transaction tx1 = Transaction.builder()
+                .transactionId(100L).walletId(10L).categoryId(3L).transactionType("EXPENSE")
+                .amount(new BigDecimal("50000.00")).transactionDate(LocalDateTime.of(2026, 12, 1, 12, 0)).note("Cơm trưa").build();
+        Transaction tx2 = Transaction.builder()
+                .transactionId(101L).walletId(10L).destinationWalletId(20L).transactionType("TRANSFER")
+                .amount(new BigDecimal("200000.00")).transactionDate(LocalDateTime.of(2026, 12, 1, 11, 0)).note("Chuyển ví").build();
+
+        when(walletRepository.findByUserId(userId)).thenReturn(List.of(wallet1, wallet2));
+        when(transactionRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(tx1, tx2)));
+        when(categoryRepository.findAllById(any())).thenReturn(List.of(category));
+
+        TransactionFilterRequest filter = TransactionFilterRequest.builder().page(0).size(10).build();
+
+        // 2. Act (When)
+        TransactionPageResponse response = transactionService.getTransactionHistory(userId, filter);
+
+        // 3. Assert (Then)
+        assertThat(response.getTotalElements()).isEqualTo(2);
+        assertThat(response.getItems()).hasSize(2);
+        assertThat(response.getItems().get(0).getWalletName()).isEqualTo("Ví Tiền Mặt");
+        assertThat(response.getItems().get(0).getCategoryName()).isEqualTo("Ăn uống");
+        assertThat(response.getItems().get(1).getDestinationWalletName()).isEqualTo("Ví Ngân Hàng");
+    }
+
+    @Test
+    @DisplayName("Lọc lịch sử giao dịch khi fromDate sau toDate -> Ném IllegalArgumentException")
+    void getTransactionHistory_whenFromDateAfterToDate_shouldThrowIllegalArgumentException() {
+        // 1. Arrange (Given)
+        TransactionFilterRequest filter = TransactionFilterRequest.builder()
+                .fromDate(LocalDateTime.of(2026, 12, 10, 0, 0))
+                .toDate(LocalDateTime.of(2026, 12, 1, 0, 0))
+                .build();
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.getTransactionHistory(1L, filter))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Thời gian bắt đầu");
+    }
+
+    @Test
+    @DisplayName("Lọc lịch sử giao dịch theo ví của user khác -> Ném UnauthorizedException")
+    void getTransactionHistory_whenFilterWalletBelongsToAnotherUser_shouldThrowUnauthorizedException() {
+        // 1. Arrange (Given)
+        Wallet myWallet = Wallet.builder().walletId(10L).userId(1L).walletName("Ví Tôi").build();
+        Wallet otherWallet = Wallet.builder().walletId(99L).userId(2L).walletName("Ví Khác").build();
+        when(walletRepository.findByUserId(1L)).thenReturn(List.of(myWallet));
+        when(walletRepository.findById(99L)).thenReturn(Optional.of(otherWallet));
+
+        TransactionFilterRequest filter = TransactionFilterRequest.builder().walletId(99L).build();
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.getTransactionHistory(1L, filter))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    @DisplayName("Lọc lịch sử với transactionType không hợp lệ -> Ném IllegalArgumentException")
+    void getTransactionHistory_withInvalidTransactionType_shouldThrowIllegalArgumentException() {
+        // 1. Arrange (Given)
+        TransactionFilterRequest filter = TransactionFilterRequest.builder().transactionType("UNKNOWN").build();
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.getTransactionHistory(1L, filter))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Loại giao dịch không hợp lệ");
     }
 }

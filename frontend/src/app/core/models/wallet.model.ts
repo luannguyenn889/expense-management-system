@@ -13,3 +13,8 @@ export interface WalletCreateRequest {
   balance: number;
   walletType: WalletType;
 }
+
+export interface WalletUpdateRequest {
+  walletName: string;
+  walletType: WalletType;
+}

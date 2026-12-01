@@ -1,9 +1,11 @@
 package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.request.WalletCreateRequest;
+import com.expensemanagement.backend.DTO.request.WalletUpdateRequest;
 import com.expensemanagement.backend.DTO.response.WalletResponse;
 import com.expensemanagement.backend.entity.Wallet;
 import com.expensemanagement.backend.exception.DuplicateResourceException;
+import com.expensemanagement.backend.exception.ResourceNotFoundException;
 import com.expensemanagement.backend.exception.UnauthorizedException;
 import com.expensemanagement.backend.repository.WalletRepository;
 import jakarta.validation.ConstraintViolation;
@@ -953,4 +955,69 @@ class WalletServiceTest {
                 .extracting(WalletResponse::getWalletId)
                 .containsExactly(30L, 20L, 10L);
     }
+
+    @Test
+    void updateWallet_shouldUpdateNameAndTypeWithoutChangingBalance() {
+        Long userId = 12L;
+        Long walletId = 34L;
+        Wallet wallet = Wallet.builder()
+                .walletId(walletId)
+                .userId(userId)
+                .walletName("Ví cũ")
+                .walletType("CASH")
+                .balance(new BigDecimal("125.50"))
+                .isActive(true)
+                .build();
+        WalletUpdateRequest request = WalletUpdateRequest.builder()
+                .walletName("  Ví mới  ")
+                .walletType(" bank_account ")
+                .build();
+        when(walletRepository.findByWalletIdAndUserId(walletId, userId)).thenReturn(java.util.Optional.of(wallet));
+        when(walletRepository.save(wallet)).thenReturn(wallet);
+
+        WalletResponse response = walletService.updateWallet(userId, walletId, request);
+
+        assertThat(response.getWalletName()).isEqualTo("Ví mới");
+        assertThat(response.getWalletType()).isEqualTo("BANK_ACCOUNT");
+        assertThat(response.getBalance()).isEqualByComparingTo("125.50");
+    }
+
+    @Test
+    void updateWallet_whenWalletBelongsToAnotherUser_shouldNotUpdateIt() {
+        when(walletRepository.findByWalletIdAndUserId(34L, 12L)).thenReturn(java.util.Optional.empty());
+        WalletUpdateRequest request = WalletUpdateRequest.builder()
+                .walletName("Ví mới")
+                .walletType("CASH")
+                .build();
+
+        assertThatThrownBy(() -> walletService.updateWallet(12L, 34L, request))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Không tìm thấy ví với ID: 34");
+        verify(walletRepository, never()).save(any(Wallet.class));
+    }
+
+    @Test
+    void updateWallet_whenNameAndTypeAlreadyExist_shouldRejectUpdate() {
+        Long userId = 12L;
+        Long walletId = 34L;
+        Wallet wallet = Wallet.builder()
+                .walletId(walletId)
+                .userId(userId)
+                .walletName("Ví cũ")
+                .walletType("CASH")
+                .isActive(true)
+                .build();
+        WalletUpdateRequest request = WalletUpdateRequest.builder()
+                .walletName("Ví khác")
+                .walletType("CASH")
+                .build();
+        when(walletRepository.findByWalletIdAndUserId(walletId, userId)).thenReturn(java.util.Optional.of(wallet));
+        when(walletRepository.existsByUserIdAndWalletNameIgnoreCaseAndWalletTypeAndWalletIdNot(
+                userId, "Ví khác", "CASH", walletId)).thenReturn(true);
+
+        assertThatThrownBy(() -> walletService.updateWallet(userId, walletId, request))
+                .isInstanceOf(DuplicateResourceException.class);
+        verify(walletRepository, never()).save(any(Wallet.class));
+    }
+
 }

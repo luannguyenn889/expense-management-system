@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.controller;
 
 import com.expensemanagement.backend.DTO.request.WalletCreateRequest;
+import com.expensemanagement.backend.DTO.request.WalletUpdateRequest;
 import com.expensemanagement.backend.DTO.response.WalletResponse;
 import com.expensemanagement.backend.exception.DuplicateResourceException;
 import com.expensemanagement.backend.exception.UnauthorizedException;
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -479,4 +481,35 @@ class WalletControllerTest {
                 .andExpect(jsonPath("$.code").value(401))
                 .andExpect(jsonPath("$.message").value("Vui lòng đăng nhập để thực hiện chức năng này"));
     }
+
+    @Test
+    void updateWallet_shouldUseAuthenticatedUserIdAndReturnUpdatedWallet() throws Exception {
+        Long userId = 12L;
+        Long walletId = 34L;
+        WalletUpdateRequest request = WalletUpdateRequest.builder()
+                .walletName("Ví mới")
+                .walletType("BANK_ACCOUNT")
+                .build();
+        WalletResponse response = WalletResponse.builder()
+                .walletId(walletId)
+                .userId(userId)
+                .walletName("Ví mới")
+                .walletType("BANK_ACCOUNT")
+                .balance(new BigDecimal("100.00"))
+                .isActive(true)
+                .build();
+        when(walletService.updateWallet(eq(userId), eq(walletId), any(WalletUpdateRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(put("/api/v1/wallets/{walletId}", walletId)
+                        .header("Authorization", "Bearer " + jwtTokenProvider.generateToken(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.walletId").value(walletId))
+                .andExpect(jsonPath("$.data.walletName").value("Ví mới"));
+
+        verify(walletService).updateWallet(eq(userId), eq(walletId), any(WalletUpdateRequest.class));
+    }
+
 }

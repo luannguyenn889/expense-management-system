@@ -102,6 +102,27 @@ class WalletRepositoryTest {
     }
 
     @Test
+    void existsByUserIdAndWalletNameIgnoreCaseAndWalletTypeAndWalletIdNot_shouldExcludeCurrentWallet() {
+        Wallet current = walletRepository.saveAndFlush(Wallet.builder()
+                .userId(1L)
+                .walletName("Ví Cá Nhân")
+                .walletType("CASH")
+                .balance(BigDecimal.ZERO)
+                .build());
+        walletRepository.saveAndFlush(Wallet.builder()
+                .userId(1L)
+                .walletName("Ví Khác")
+                .walletType("CASH")
+                .balance(BigDecimal.ZERO)
+                .build());
+
+        assertThat(walletRepository.existsByUserIdAndWalletNameIgnoreCaseAndWalletTypeAndWalletIdNot(
+                1L, "ví cá nhân", "CASH", current.getWalletId())).isFalse();
+        assertThat(walletRepository.existsByUserIdAndWalletNameIgnoreCaseAndWalletTypeAndWalletIdNot(
+                1L, "Ví khác", "CASH", current.getWalletId())).isTrue();
+    }
+
+    @Test
     @DisplayName("findByWalletIdAndUserId khi đúng chủ sở hữu -> Trả về Optional chứa Wallet")
     void findByWalletIdAndUserId_whenOwnerMatches_shouldReturnWallet() {
         // 1. Arrange (Given)

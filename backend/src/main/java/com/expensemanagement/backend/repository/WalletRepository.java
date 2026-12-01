@@ -23,4 +23,7 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
     Optional<Wallet> findByWalletIdAndUserId(Long walletId, Long userId);
 
     boolean existsByUserIdAndWalletNameIgnoreCaseAndWalletType(Long userId, String walletName, String walletType);
+
+    boolean existsByUserIdAndWalletNameIgnoreCaseAndWalletTypeAndWalletIdNot(
+            Long userId, String walletName, String walletType, Long walletId);
 }

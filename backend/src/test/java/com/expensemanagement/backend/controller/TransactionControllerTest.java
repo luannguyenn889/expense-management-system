@@ -1,5 +1,6 @@
 package com.expensemanagement.backend.controller;
 
+import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
@@ -24,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -203,6 +205,62 @@ class TransactionControllerTest {
 
         // 2. Act & 3. Assert (When & Then)
         mockMvc.perform(post("/api/v1/transactions/deposit")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/transactions/{id} hợp lệ kèm JWT -> Trả về HTTP 200 OK")
+    void updateTransaction_withValidRequestAndToken_shouldReturn200Ok() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder()
+                .amount(new BigDecimal("180000.00"))
+                .categoryId(3L)
+                .note("Đã sửa")
+                .build();
+
+        TransactionResponse mockResponse = TransactionResponse.builder()
+                .transactionId(70L)
+                .walletId(10L)
+                .walletName("Ví Chính")
+                .categoryId(3L)
+                .categoryName("Mua sắm")
+                .transactionType("EXPENSE")
+                .amount(new BigDecimal("180000.00"))
+                .note("Đã sửa")
+                .build();
+
+        when(transactionService.updateTransaction(eq(userId), eq(70L), any(TransactionUpdateRequest.class)))
+                .thenReturn(mockResponse);
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(put("/api/v1/transactions/70")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.transactionId").value(70))
+                .andExpect(jsonPath("$.data.amount").value(180000.00))
+                .andExpect(jsonPath("$.data.note").value("Đã sửa"));
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/transactions/{id} số tiền không hợp lệ -> Trả về HTTP 400 Bad Request")
+    void updateTransaction_withInvalidAmount_shouldReturn400BadRequest() throws Exception {
+        // 1. Arrange (Given)
+        String token = jwtTokenProvider.generateToken(1L);
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder()
+                .amount(new BigDecimal("-5000.00"))
+                .build();
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(put("/api/v1/transactions/70")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))

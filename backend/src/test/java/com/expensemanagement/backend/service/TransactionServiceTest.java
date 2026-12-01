@@ -1,5 +1,6 @@
 package com.expensemanagement.backend.service;
 
+import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
@@ -391,5 +392,165 @@ class TransactionServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("vượt quá");
         verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Sửa giao dịch EXPENSE tăng số tiền -> Trừ thêm phần chênh lệch từ ví")
+    void updateTransaction_expenseIncreaseAmount_shouldRecalculateWalletBalance() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(userId).walletName("Ví Chính").balance(new BigDecimal("500000.00")).isActive(true).build();
+        Transaction existing = Transaction.builder()
+                .transactionId(70L).walletId(10L).categoryId(2L).transactionType("EXPENSE")
+                .amount(new BigDecimal("100000.00")).transactionDate(LocalDateTime.of(2026, 12, 1, 9, 0)).note("Cũ").build();
+        Category newCategory = Category.builder()
+                .categoryId(3L).userId(userId).categoryName("Mua sắm").categoryType("EXPENSE").isActive(true).build();
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder()
+                .amount(new BigDecimal("250000.00"))
+                .categoryId(3L)
+                .note("Mua đồ mới")
+                .build();
+
+        when(transactionRepository.findById(70L)).thenReturn(Optional.of(existing));
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(3L)).thenReturn(Optional.of(newCategory));
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // 2. Act (When)
+        TransactionResponse response = transactionService.updateTransaction(userId, 70L, request);
+
+        // 3. Assert (Then)
+        // 500k + 100k - 250k = 350k
+        assertThat(wallet.getBalance()).isEqualByComparingTo("350000.00");
+        assertThat(response.getAmount()).isEqualByComparingTo("250000.00");
+        assertThat(response.getCategoryId()).isEqualTo(3L);
+        assertThat(response.getCategoryName()).isEqualTo("Mua sắm");
+        assertThat(response.getNote()).isEqualTo("Mua đồ mới");
+    }
+
+    @Test
+    @DisplayName("Sửa giao dịch INCOME giảm số tiền -> Hoàn tác đúng số dư ví")
+    void updateTransaction_incomeDecreaseAmount_shouldRecalculateWalletBalance() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(userId).walletName("Ví Chính").balance(new BigDecimal("800000.00")).isActive(true).build();
+        Transaction existing = Transaction.builder()
+                .transactionId(71L).walletId(10L).categoryId(5L).transactionType("INCOME")
+                .amount(new BigDecimal("500000.00")).transactionDate(LocalDateTime.of(2026, 12, 1, 9, 0)).note("Thưởng").build();
+        Category existingCategory = Category.builder()
+                .categoryId(5L).userId(null).categoryName("Lương").categoryType("INCOME").isActive(true).build();
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder()
+                .amount(new BigDecimal("300000.00"))
+                .note("Điều chỉnh thưởng")
+                .build();
+
+        when(transactionRepository.findById(71L)).thenReturn(Optional.of(existing));
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findById(5L)).thenReturn(Optional.of(existingCategory));
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // 2. Act (When)
+        TransactionResponse response = transactionService.updateTransaction(userId, 71L, request);
+
+        // 3. Assert (Then)
+        // 800k - 500k + 300k = 600k
+        assertThat(wallet.getBalance()).isEqualByComparingTo("600000.00");
+        assertThat(response.getAmount()).isEqualByComparingTo("300000.00");
+        assertThat(response.getCategoryName()).isEqualTo("Lương");
+    }
+
+    @Test
+    @DisplayName("Sửa giao dịch TRANSFER -> Cập nhật số dư cả ví nguồn và ví đích")
+    void updateTransaction_transfer_shouldRecalculateBothWallets() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet source = Wallet.builder()
+                .walletId(10L).userId(userId).walletName("Nguồn").balance(new BigDecimal("700000.00")).isActive(true).build();
+        Wallet dest = Wallet.builder()
+                .walletId(20L).userId(userId).walletName("Đích").balance(new BigDecimal("500000.00")).isActive(true).build();
+        Transaction existing = Transaction.builder()
+                .transactionId(72L).walletId(10L).destinationWalletId(20L).transactionType("TRANSFER")
+                .amount(new BigDecimal("300000.00")).transactionDate(LocalDateTime.of(2026, 12, 1, 9, 0)).build();
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder()
+                .amount(new BigDecimal("400000.00"))
+                .note("Sửa chuyển tiền")
+                .build();
+
+        when(transactionRepository.findById(72L)).thenReturn(Optional.of(existing));
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(source));
+        when(walletRepository.findById(20L)).thenReturn(Optional.of(dest));
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // 2. Act (When)
+        TransactionResponse response = transactionService.updateTransaction(userId, 72L, request);
+
+        // 3. Assert (Then)
+        // source: 700 + 300 - 400 = 600; dest: 500 - 300 + 400 = 600
+        assertThat(source.getBalance()).isEqualByComparingTo("600000.00");
+        assertThat(dest.getBalance()).isEqualByComparingTo("600000.00");
+        assertThat(response.getDestinationWalletName()).isEqualTo("Đích");
+    }
+
+    @Test
+    @DisplayName("Sửa giao dịch EXPENSE làm âm số dư ví -> Ném IllegalArgumentException")
+    void updateTransaction_whenNewExpenseExceedsBalance_shouldThrowIllegalArgumentException() {
+        // 1. Arrange (Given)
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(userId).walletName("Ví Chính").balance(new BigDecimal("100000.00")).isActive(true).build();
+        Transaction existing = Transaction.builder()
+                .transactionId(73L).walletId(10L).categoryId(2L).transactionType("EXPENSE")
+                .amount(new BigDecimal("50000.00")).build();
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder()
+                .amount(new BigDecimal("200000.00"))
+                .build();
+
+        when(transactionRepository.findById(73L)).thenReturn(Optional.of(existing));
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.updateTransaction(userId, 73L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Số dư ví không đủ");
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Sửa giao dịch của người dùng khác -> Ném UnauthorizedException")
+    void updateTransaction_whenNotOwner_shouldThrowUnauthorizedException() {
+        // 1. Arrange (Given)
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(2L).walletName("Ví Khác").balance(new BigDecimal("100000.00")).isActive(true).build();
+        Transaction existing = Transaction.builder()
+                .transactionId(74L).walletId(10L).transactionType("EXPENSE").amount(new BigDecimal("50000.00")).build();
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder()
+                .amount(new BigDecimal("60000.00"))
+                .build();
+
+        when(transactionRepository.findById(74L)).thenReturn(Optional.of(existing));
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.updateTransaction(1L, 74L, request))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    @DisplayName("Sửa giao dịch không tồn tại -> Ném ResourceNotFoundException")
+    void updateTransaction_whenNotFound_shouldThrowResourceNotFoundException() {
+        // 1. Arrange (Given)
+        when(transactionRepository.findById(999L)).thenReturn(Optional.empty());
+        TransactionUpdateRequest request = TransactionUpdateRequest.builder()
+                .amount(new BigDecimal("10000.00"))
+                .build();
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> transactionService.updateTransaction(1L, 999L, request))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

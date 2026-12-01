@@ -1,5 +1,6 @@
 package com.expensemanagement.backend.service;
 
+import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
@@ -149,6 +150,116 @@ public class TransactionService {
 
         Transaction savedTransaction = transactionRepository.save(transaction);
         return mapToTransactionResponse(savedTransaction, savedWallet.getWalletName(), null, category.getCategoryName());
+    }
+
+    /**
+     * [CNTT46-59] Chỉnh sửa thông tin giao dịch và đồng bộ lại số dư ví liên quan.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public TransactionResponse updateTransaction(Long userId, Long transactionId, TransactionUpdateRequest request) {
+        requireAuthenticatedUser(userId);
+
+        if (transactionId == null || request == null) {
+            throw new IllegalArgumentException("Thông tin cập nhật giao dịch không hợp lệ");
+        }
+
+        BigDecimal newAmount = validatePositiveAmount(request.getAmount(), "Số tiền giao dịch phải lớn hơn 0");
+
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Giao dịch không tồn tại"));
+
+        Wallet sourceWallet = getOwnedActiveWallet(userId, transaction.getWalletId(), "Ví giao dịch");
+        BigDecimal oldAmount = transaction.getAmount();
+        String txType = transaction.getTransactionType();
+
+        String destinationWalletName = null;
+        String categoryName = null;
+
+        if (TYPE_TRANSFER.equalsIgnoreCase(txType)) {
+            if (transaction.getDestinationWalletId() == null) {
+                throw new IllegalArgumentException("Giao dịch chuyển tiền thiếu thông tin ví đích");
+            }
+            Wallet destinationWallet = getOwnedActiveWallet(userId, transaction.getDestinationWalletId(), "Ví đích");
+
+            BigDecimal newSourceBalance = sourceWallet.getBalance().add(oldAmount).subtract(newAmount);
+            if (newSourceBalance.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Số dư ví nguồn không đủ cho số tiền mới");
+            }
+            validateMaxBalance(newSourceBalance, "Ví nguồn");
+
+            BigDecimal newDestBalance = destinationWallet.getBalance().subtract(oldAmount).add(newAmount);
+            if (newDestBalance.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Số dư ví đích không đủ để hoàn tác số tiền cũ");
+            }
+            validateMaxBalance(newDestBalance, "Ví đích");
+
+            sourceWallet.setBalance(newSourceBalance);
+            destinationWallet.setBalance(newDestBalance);
+            walletRepository.save(sourceWallet);
+            walletRepository.save(destinationWallet);
+            destinationWalletName = destinationWallet.getWalletName();
+        } else if (TYPE_INCOME.equalsIgnoreCase(txType)) {
+            BigDecimal newBalance = sourceWallet.getBalance().subtract(oldAmount).add(newAmount);
+            if (newBalance.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Số dư ví không đủ để giảm số tiền thu nhập này");
+            }
+            validateMaxBalance(newBalance, "Ví giao dịch");
+            sourceWallet.setBalance(newBalance);
+            walletRepository.save(sourceWallet);
+            categoryName = resolveUpdatedCategoryName(userId, transaction, request.getCategoryId(), TYPE_INCOME);
+        } else if (TYPE_EXPENSE.equalsIgnoreCase(txType)) {
+            BigDecimal newBalance = sourceWallet.getBalance().add(oldAmount).subtract(newAmount);
+            if (newBalance.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Số dư ví không đủ cho số tiền chi tiêu mới");
+            }
+            validateMaxBalance(newBalance, "Ví giao dịch");
+            sourceWallet.setBalance(newBalance);
+            walletRepository.save(sourceWallet);
+            categoryName = resolveUpdatedCategoryName(userId, transaction, request.getCategoryId(), TYPE_EXPENSE);
+        } else {
+            throw new IllegalArgumentException("Loại giao dịch không hợp lệ: " + txType);
+        }
+
+        transaction.setAmount(newAmount);
+        if (request.getTransactionDate() != null) {
+            transaction.setTransactionDate(request.getTransactionDate());
+        }
+        if (request.getNote() != null) {
+            transaction.setNote(normalizeNote(request.getNote(), null));
+        }
+
+        Transaction savedTransaction = transactionRepository.save(transaction);
+        return mapToTransactionResponse(
+                savedTransaction,
+                sourceWallet.getWalletName(),
+                destinationWalletName,
+                categoryName
+        );
+    }
+
+    private void validateMaxBalance(BigDecimal balance, String walletLabel) {
+        if (balance.compareTo(MAX_BALANCE) > 0) {
+            throw new IllegalArgumentException(walletLabel + " không được vượt quá 9.999.999.999.999 đ");
+        }
+    }
+
+    private String resolveUpdatedCategoryName(
+            Long userId,
+            Transaction transaction,
+            Long requestedCategoryId,
+            String expectedType
+    ) {
+        if (requestedCategoryId != null) {
+            Category category = getValidCategoryForTransaction(userId, requestedCategoryId, expectedType);
+            transaction.setCategoryId(category.getCategoryId());
+            return category.getCategoryName();
+        }
+        if (transaction.getCategoryId() != null) {
+            return categoryRepository.findById(transaction.getCategoryId())
+                    .map(Category::getCategoryName)
+                    .orElse(null);
+        }
+        return null;
     }
 
     protected Category resolveDepositCategory(Long userId, Long categoryId) {

@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.controller;
 
 import com.expensemanagement.backend.DTO.request.WalletCreateRequest;
+import com.expensemanagement.backend.DTO.request.WalletStatusUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletUpdateRequest;
 import com.expensemanagement.backend.DTO.response.ApiResponse;
 import com.expensemanagement.backend.DTO.response.WalletResponse;
@@ -31,9 +32,7 @@ public class WalletController {
                 .body(ApiResponse.created("Tạo ví thành công", response));
     }
 
-    /**
-     * US5 [CNTT46-41]: Lấy danh sách các ví đang hoạt động của người dùng hiện tại.
-     */
+    /** Lấy toàn bộ ví của người dùng hiện tại, bao gồm cả ví đã ngừng sử dụng. */
     @GetMapping
     public ResponseEntity<ApiResponse<List<WalletResponse>>> getWallets() {
         Long currentUserId = SecurityUtils.getCurrentUserId();
@@ -50,4 +49,12 @@ public class WalletController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    @PatchMapping("/{walletId}")
+    public ResponseEntity<ApiResponse<WalletResponse>> updateWalletStatus(
+            @PathVariable Long walletId,
+            @Valid @RequestBody WalletStatusUpdateRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        WalletResponse response = walletService.updateWalletStatus(currentUserId, walletId, request.getIsActive());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
 }

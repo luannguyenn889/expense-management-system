@@ -255,6 +255,29 @@ class WalletRepositoryTest {
     }
 
     @Test
+    void findByUserIdOrderByCreatedAtDesc_shouldIncludeInactiveWallets() {
+        walletRepository.saveAndFlush(Wallet.builder()
+                .userId(12L)
+                .walletName("Ví đang hoạt động")
+                .walletType("CASH")
+                .balance(BigDecimal.TEN)
+                .isActive(true)
+                .build());
+        walletRepository.saveAndFlush(Wallet.builder()
+                .userId(12L)
+                .walletName("Ví đã ngừng")
+                .walletType("CASH")
+                .balance(BigDecimal.TEN)
+                .isActive(false)
+                .build());
+
+        List<Wallet> wallets = walletRepository.findByUserIdOrderByCreatedAtDesc(12L);
+
+        assertThat(wallets).hasSize(2);
+        assertThat(wallets).extracting(Wallet::getIsActive).containsExactlyInAnyOrder(true, false);
+    }
+
+    @Test
     @DisplayName("US5 [CNTT46-41]: findByUserIdAndIsActiveTrueOrderByCreatedAtDesc -> Tách biệt hoàn toàn dữ liệu theo userId")
     void findByUserIdAndIsActiveTrueOrderByCreatedAtDesc_shouldIsolateByUserId() {
         // 1. Arrange (Given)

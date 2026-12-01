@@ -761,7 +761,7 @@ class WalletServiceTest {
                 .createdAt(now.minusDays(1))
                 .build();
 
-        when(walletRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId))
+        when(walletRepository.findByUserIdOrderByCreatedAtDesc(userId))
                 .thenReturn(List.of(newestWallet, olderWallet));
 
         // 2. Act (When)
@@ -775,7 +775,7 @@ class WalletServiceTest {
         assertThat(result.get(1).getWalletId()).isEqualTo(10L);
         assertThat(result.get(1).getWalletName()).isEqualTo("Ví Tiền Mặt");
 
-        verify(walletRepository, times(1)).findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId);
+        verify(walletRepository, times(1)).findByUserIdOrderByCreatedAtDesc(userId);
     }
 
     @Test
@@ -783,7 +783,7 @@ class WalletServiceTest {
     void getWalletsByUser_whenNoWallet_shouldReturnEmptyList() {
         // 1. Arrange (Given)
         Long userId = 2L;
-        when(walletRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId))
+        when(walletRepository.findByUserIdOrderByCreatedAtDesc(userId))
                 .thenReturn(Collections.emptyList());
 
         // 2. Act (When)
@@ -791,7 +791,7 @@ class WalletServiceTest {
 
         // 3. Assert (Then)
         assertThat(result).isNotNull().isEmpty();
-        verify(walletRepository, times(1)).findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId);
+        verify(walletRepository, times(1)).findByUserIdOrderByCreatedAtDesc(userId);
     }
 
     @Test
@@ -799,14 +799,14 @@ class WalletServiceTest {
     void getWalletsByUser_shouldQueryOnlyCurrentUserId() {
         // 1. Arrange (Given)
         Long currentUserId = 99L;
-        when(walletRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(currentUserId))
+        when(walletRepository.findByUserIdOrderByCreatedAtDesc(currentUserId))
                 .thenReturn(Collections.emptyList());
 
         // 2. Act (When)
         walletService.getWalletsByUser(currentUserId);
 
         // 3. Assert (Then)
-        verify(walletRepository, times(1)).findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(currentUserId);
+        verify(walletRepository, times(1)).findByUserIdOrderByCreatedAtDesc(currentUserId);
         verifyNoMoreInteractions(walletRepository);
     }
 
@@ -840,7 +840,7 @@ class WalletServiceTest {
                 .updatedAt(updatedAt)
                 .build();
 
-        when(walletRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId))
+        when(walletRepository.findByUserIdOrderByCreatedAtDesc(userId))
                 .thenReturn(List.of(wallet));
 
         // 2. Act (When)
@@ -873,7 +873,7 @@ class WalletServiceTest {
                 .isActive(true)
                 .build();
 
-        when(walletRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId))
+        when(walletRepository.findByUserIdOrderByCreatedAtDesc(userId))
                 .thenReturn(List.of(zeroWallet));
 
         // 2. Act (When)
@@ -899,7 +899,7 @@ class WalletServiceTest {
                 .isActive(true)
                 .build();
 
-        when(walletRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId))
+        when(walletRepository.findByUserIdOrderByCreatedAtDesc(userId))
                 .thenReturn(List.of(maxWallet));
 
         // 2. Act (When)
@@ -922,7 +922,7 @@ class WalletServiceTest {
                 Wallet.builder().walletId(4L).userId(userId).walletName("Thẻ tín dụng").walletType("CREDIT_CARD").balance(new BigDecimal("300000.00")).isActive(true).build()
         );
 
-        when(walletRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId)).thenReturn(wallets);
+        when(walletRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(wallets);
 
         // 2. Act (When)
         List<WalletResponse> result = walletService.getWalletsByUser(userId);
@@ -944,7 +944,7 @@ class WalletServiceTest {
         Wallet w2 = Wallet.builder().walletId(20L).userId(userId).walletName("Ví Thứ Hai").walletType("CASH").balance(BigDecimal.TEN).isActive(true).createdAt(now.minusHours(5)).build();
         Wallet w1 = Wallet.builder().walletId(10L).userId(userId).walletName("Ví Cũ Nhất").walletType("CASH").balance(BigDecimal.TEN).isActive(true).createdAt(now.minusDays(2)).build();
 
-        when(walletRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId))
+        when(walletRepository.findByUserIdOrderByCreatedAtDesc(userId))
                 .thenReturn(List.of(w3, w2, w1));
 
         // 2. Act (When)
@@ -1020,4 +1020,61 @@ class WalletServiceTest {
         verify(walletRepository, never()).save(any(Wallet.class));
     }
 
+    @Test
+    void updateWalletStatus_shouldUpdateStatusOfWalletOwnedByCurrentUser() {
+        Long userId = 12L;
+        Long walletId = 34L;
+        Wallet wallet = Wallet.builder()
+                .walletId(walletId)
+                .userId(userId)
+                .walletName("Ví chính")
+                .walletType("CASH")
+                .balance(BigDecimal.TEN)
+                .isActive(true)
+                .build();
+        when(walletRepository.findByWalletIdAndUserId(walletId, userId)).thenReturn(java.util.Optional.of(wallet));
+        when(walletRepository.save(wallet)).thenReturn(wallet);
+
+        WalletResponse response = walletService.updateWalletStatus(userId, walletId, false);
+
+        assertThat(response.getIsActive()).isFalse();
+        verify(walletRepository).save(wallet);
+    }
+
+    @Test
+    void getWalletsByUser_shouldIncludeInactiveWallets() {
+        Long userId = 12L;
+        List<Wallet> wallets = List.of(
+                Wallet.builder().walletId(1L).userId(userId).walletName("Ví hoạt động")
+                        .balance(BigDecimal.TEN).isActive(true).build(),
+                Wallet.builder().walletId(2L).userId(userId).walletName("Ví đã ngừng")
+                        .balance(BigDecimal.TEN).isActive(false).build());
+        when(walletRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(wallets);
+
+        List<WalletResponse> response = walletService.getWalletsByUser(userId);
+
+        assertThat(response).hasSize(2);
+        assertThat(response).extracting(WalletResponse::getIsActive).containsExactly(true, false);
+    }
+
+    @Test
+    void updateWalletStatus_shouldReactivateInactiveWallet() {
+        Long userId = 12L;
+        Long walletId = 34L;
+        Wallet wallet = Wallet.builder()
+                .walletId(walletId)
+                .userId(userId)
+                .walletName("Ví chính")
+                .walletType("CASH")
+                .balance(BigDecimal.TEN)
+                .isActive(false)
+                .build();
+        when(walletRepository.findByWalletIdAndUserId(walletId, userId)).thenReturn(java.util.Optional.of(wallet));
+        when(walletRepository.save(wallet)).thenReturn(wallet);
+
+        WalletResponse response = walletService.updateWalletStatus(userId, walletId, true);
+
+        assertThat(response.getIsActive()).isTrue();
+        verify(walletRepository).save(wallet);
+    }
 }

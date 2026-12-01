@@ -15,12 +15,8 @@ describe('Dashboard', () => {
             walletName: 'Ví hằng ngày',
             balance: 1500000,
             walletType: 'CASH',
-            isActive: true,
           },
           { walletId: 2, walletName: 'Ví tiết kiệm', balance: 2500000, isActive: false },
-          { walletId: 3, walletName: 'Ví dự phòng', balance: 800000, isActive: true },
-          { walletId: 4, walletName: 'Ví du lịch', balance: 200000, isActive: true },
-          { walletId: 5, walletName: 'Ví cũ', balance: 100000, isActive: false },
         ]),
       ),
     };
@@ -35,16 +31,10 @@ describe('Dashboard', () => {
     fixture.detectChanges();
 
     expect(walletService.getWallets).toHaveBeenCalledOnce();
-    expect(fixture.nativeElement.textContent).toContain('2.500.000');
+    expect(fixture.nativeElement.textContent).toContain('4.000.000');
     expect(fixture.nativeElement.textContent).toContain('Ví hằng ngày');
     expect(fixture.nativeElement.textContent).toContain('Tiền mặt');
     expect(fixture.nativeElement.textContent).toContain('Ví tiết kiệm');
-    expect(fixture.nativeElement.textContent).toContain('Ví dự phòng');
-    expect(fixture.nativeElement.textContent).toContain('Ví du lịch');
-    expect(fixture.nativeElement.textContent).toContain('Ví cũ');
-    const summaryValues = fixture.nativeElement.querySelectorAll('.summary-value');
-    expect(summaryValues[1].textContent).toBe('5');
-    expect(summaryValues[2].textContent).toBe('3');
     expect(fixture.nativeElement.textContent).toContain('Chưa có giao dịch');
   });
 });

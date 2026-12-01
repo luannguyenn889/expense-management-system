@@ -115,4 +115,23 @@ class JwtAuthenticationFilterTest {
                 .containsExactly("ROLE_USER");
         verify(filterChain, times(1)).doFilter(request, response);
     }
+
+    @Test
+    @DisplayName("Bearer token ADMIN hợp lệ -> Set ROLE_ADMIN vào SecurityContext")
+    void doFilterInternal_withAdminToken_shouldSetAdminAuthority() throws ServletException, IOException {
+        String adminToken = "valid.admin.jwt";
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer " + adminToken);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(jwtTokenProvider.validateToken(adminToken)).thenReturn(true);
+        when(jwtTokenProvider.getUserIdFromToken(adminToken)).thenReturn(7L);
+        when(jwtTokenProvider.getRoleFromToken(adminToken)).thenReturn("ADMIN");
+
+        jwtAuthenticationFilter.doFilterInternal(request, response, filterChain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities())
+                .extracting("authority")
+                .containsExactly("ROLE_ADMIN");
+    }
 }

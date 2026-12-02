@@ -81,4 +81,24 @@ describe('AuthService', () => {
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBe('jwt-token');
     expect(sessionStorage.getItem(USER_FULL_NAME_STORAGE_KEY)).toBe('Nguyễn Văn A');
   });
+
+  it('should send the current and new passwords to the change-password endpoint', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    authService = TestBed.inject(AuthService);
+    httpTesting = TestBed.inject(HttpTestingController);
+
+    const requestBody = {
+      currentPassword: 'old-password',
+      newPassword: 'new-password',
+      confirmPassword: 'new-password',
+    };
+    authService.changePassword(requestBody).subscribe();
+
+    const request = httpTesting.expectOne(`${environment.apiUrl}/users/me/change-password`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(requestBody);
+    request.flush({ code: 200, message: 'Success', data: null });
+  });
 });

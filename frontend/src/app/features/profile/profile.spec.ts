@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { Profile } from './profile';
 
@@ -128,5 +128,84 @@ describe('Profile', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Mật khẩu xác nhận không khớp.');
     expect(fixture.nativeElement.textContent).not.toContain('Biểu mẫu hợp lệ.');
+  });
+
+  it('should call the password change endpoint and show success only after it succeeds', async () => {
+    let changedRequest: { currentPassword: string; newPassword: string; confirmPassword: string } | null =
+      null;
+    const authService = {
+      profile: () => ({ fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' }),
+      updateProfile: () => of({ fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' }),
+      changePassword: (request: typeof changedRequest) => {
+        changedRequest = request;
+        return of(undefined);
+      },
+    };
+    await TestBed.configureTestingModule({
+      imports: [Profile],
+      providers: [{ provide: AuthService, useValue: authService }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(Profile);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.profile-tabs button:nth-child(2)').click();
+    fixture.detectChanges();
+    const values = [
+      ['#profile-current-password', 'old-password'],
+      ['#profile-new-password', 'new-password'],
+      ['#profile-confirm-password', 'new-password'],
+    ];
+    for (const [selector, value] of values) {
+      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    fixture.nativeElement.querySelector('form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+
+    expect(changedRequest).toEqual({
+      currentPassword: 'old-password',
+      newPassword: 'new-password',
+      confirmPassword: 'new-password',
+    });
+    expect(fixture.nativeElement.textContent).toContain('Đổi mật khẩu thành công.');
+  });
+
+  it('should show a server error when changing the password fails', async () => {
+    const authService = {
+      profile: () => ({ fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' }),
+      updateProfile: () => of({ fullName: 'Nguyễn Văn A', username: 'vana', email: 'vana@example.com' }),
+      changePassword: () =>
+        throwError(() => ({ error: { message: 'Mật khẩu hiện tại không chính xác' } })),
+    };
+    await TestBed.configureTestingModule({
+      imports: [Profile],
+      providers: [{ provide: AuthService, useValue: authService }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(Profile);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.profile-tabs button:nth-child(2)').click();
+    fixture.detectChanges();
+    for (const [selector, value] of [
+      ['#profile-current-password', 'wrong-password'],
+      ['#profile-new-password', 'new-password'],
+      ['#profile-confirm-password', 'new-password'],
+    ]) {
+      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    fixture.nativeElement.querySelector('form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Mật khẩu hiện tại không chính xác');
+    expect(fixture.nativeElement.querySelector('#profile-current-password')).not.toBeNull();
   });
 });

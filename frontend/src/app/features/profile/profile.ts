@@ -11,11 +11,17 @@ import { AuthService } from '../../core/services/auth.service';
 type ProfileTab = 'details' | 'password';
 
 function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
+  const currentPassword = control.get('currentPassword')?.value;
   const newPassword = control.get('newPassword')?.value;
   const confirmPassword = control.get('confirmPassword')?.value;
-  return newPassword && confirmPassword && newPassword !== confirmPassword
-    ? { passwordMismatch: true }
-    : null;
+  const errors: ValidationErrors = {};
+  if (newPassword && confirmPassword && newPassword !== confirmPassword) {
+    errors['passwordMismatch'] = true;
+  }
+  if (currentPassword && newPassword && currentPassword === newPassword) {
+    errors['sameAsCurrent'] = true;
+  }
+  return Object.keys(errors).length ? errors : null;
 }
 
 @Component({
@@ -101,15 +107,21 @@ export class Profile {
 
   protected onChangePassword(): void {
     this.successMessage.set('');
+    this.errorMessage.set('');
     this.passwordForm.markAllAsTouched();
     if (this.passwordForm.invalid) {
       return;
     }
 
-    this.passwordForm.reset();
-    this.successMessage.set(
-      'Biểu mẫu hợp lệ. Chức năng đổi mật khẩu sẽ hoạt động khi backend hoàn thiện.',
-    );
+    this.authService.changePassword(this.passwordForm.getRawValue()).subscribe({
+      next: () => {
+        this.passwordForm.reset();
+        this.successMessage.set('Đổi mật khẩu thành công.');
+      },
+      error: (error) => {
+        this.errorMessage.set(error?.error?.message || 'Không thể đổi mật khẩu.');
+      },
+    });
   }
 
   protected onCancelPasswordChange(): void {

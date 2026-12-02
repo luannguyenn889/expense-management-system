@@ -77,7 +77,7 @@
         }
       </label>
 
-      <label class="profile-field" for="profile-username">
+      <!-- <label class="profile-field" for="profile-username">
         <span>Tên đăng nhập</span>
         <input
           id="profile-username"
@@ -105,7 +105,7 @@
         ) {
           <small class="profile-field-error">Tên đăng nhập không được vượt quá 50 ký tự.</small>
         }
-      </label>
+      </label> -->
 
       <label class="profile-field" for="profile-email">
         <span>Email</span>
@@ -143,7 +143,7 @@
 
       <p class="profile-backend-note">
         <span class="material-symbols-outlined" aria-hidden="true">info</span>
-        Thông tin sẽ được cập nhật vào tài khoản của bạn sau khi lưu.
+        Vui lòng nhập đầy đủ thông tin để cập nhật hồ sơ.
       </p>
 
       <div class="profile-actions">
@@ -207,6 +207,11 @@
             passwordForm.controls.newPassword.hasError('minlength')
           ) {
             <small class="profile-field-error">Mật khẩu mới phải có ít nhất 8 ký tự.</small>
+          } @else if (
+            passwordForm.controls.newPassword.touched &&
+            passwordForm.hasError('sameAsCurrent')
+          ) {
+            <small class="profile-field-error">Mật khẩu mới không được trùng mật khẩu hiện tại.</small>
           }
         </label>
 
@@ -237,9 +242,13 @@
           }
         </label>
 
+        @if (errorMessage()) {
+          <p class="profile-field-error" role="alert">{{ errorMessage() }}</p>
+        }
+
         <p class="profile-backend-note">
           <span class="material-symbols-outlined" aria-hidden="true">info</span>
-          Mật khẩu chưa được gửi hoặc thay đổi. Chức năng này sẽ được kết nối khi backend hoàn thiện.
+          Hãy đảm bảo rằng mật khẩu mới của bạn khác với mật khẩu hiện tại và có ít nhất 8 ký tự.
         </p>
 
         <div class="profile-actions">

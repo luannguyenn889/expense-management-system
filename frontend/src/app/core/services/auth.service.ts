@@ -93,6 +93,16 @@ export class AuthService {
       );
   }
 
+  changePassword(request: {
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+  }): Observable<void> {
+    return this.http
+      .post<ApiResponse<null>>(`${this.apiUrl}/users/me/change-password`, request)
+      .pipe(map(() => undefined));
+  }
+
   updateProfileLocally(profile: { fullName: string; username: string; email?: string }): void {
     const updatedProfile = {
       fullName: profile.fullName.trim(),

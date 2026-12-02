@@ -1,5 +1,6 @@
 package com.expensemanagement.backend.DTO.request;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -23,4 +24,8 @@ public class UserUpdateRequest {
     @Size(max = 100, message = "Họ và tên tối đa 100 ký tự")
     @Pattern(regexp = "^[\\p{L}\\s]+$", message = "Họ và tên chỉ được chứa chữ cái và khoảng trắng, không chứa số hoặc ký tự đặc biệt")
     private String fullName;
+
+    @Email(message = "Email không đúng định dạng")
+    @Size(max = 255, message = "Email tối đa 255 ký tự")
+    private String email;
 }

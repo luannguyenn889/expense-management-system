@@ -342,4 +342,24 @@ class UserControllerTest {
 
         verify(userService).changePassword(eq(userId), any(ChangePasswordRequest.class));
     }
+
+    @Test
+    void changePassword_withNewPasswordShorterThanEightCharacters_shouldReturn400() throws Exception {
+        Long userId = 21L;
+        ChangePasswordRequest request = ChangePasswordRequest.builder()
+                .currentPassword("old-password")
+                .newPassword("short7")
+                .confirmPassword("short7")
+                .build();
+
+        mockMvc.perform(post("/api/v1/users/me/change-password")
+                        .header("Authorization", "Bearer " + jwtTokenProvider.generateToken(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message", containsString("Mật khẩu mới phải từ 8 đến 72 ký tự")));
+
+        verify(userService, org.mockito.Mockito.never()).changePassword(eq(userId), any(ChangePasswordRequest.class));
+    }
 }

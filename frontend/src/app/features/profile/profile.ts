@@ -96,6 +96,7 @@ export class Profile {
     this.profileForm.reset(this.savedProfile);
     this.profileForm.markAsPristine();
     this.successMessage.set('');
+    this.errorMessage.set('');
   }
 
   protected onChangePassword(): void {

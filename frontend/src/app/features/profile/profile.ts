@@ -32,6 +32,7 @@ export class Profile {
   private savedProfile = this.authService.profile();
   protected readonly activeTab = signal<ProfileTab>('details');
   protected readonly successMessage = signal('');
+  protected readonly errorMessage = signal('');
   protected readonly profileForm = this.formBuilder.nonNullable.group({
     fullName: [
       this.savedProfile.fullName,
@@ -40,6 +41,10 @@ export class Profile {
     username: [
       this.savedProfile.username,
       [Validators.required, Validators.pattern(/.*\S.*/), Validators.maxLength(50)],
+    ],
+    email: [
+      this.savedProfile.email || '',
+      [Validators.required, Validators.email, Validators.maxLength(255)],
     ],
   });
   protected readonly passwordForm = this.formBuilder.nonNullable.group(
@@ -54,10 +59,12 @@ export class Profile {
   protected selectTab(tab: ProfileTab): void {
     this.activeTab.set(tab);
     this.successMessage.set('');
+    this.errorMessage.set('');
   }
 
   protected onSave(): void {
     this.successMessage.set('');
+    this.errorMessage.set('');
     this.profileForm.markAllAsTouched();
     if (this.profileForm.invalid) {
       return;
@@ -66,13 +73,23 @@ export class Profile {
     const updatedProfile = {
       fullName: this.profileForm.controls.fullName.value.trim(),
       username: this.profileForm.controls.username.value.trim(),
+      email: this.profileForm.controls.email.value.trim().toLowerCase(),
     };
-    this.authService.updateProfileLocally(updatedProfile);
-    this.savedProfile = updatedProfile;
-    this.profileForm.setValue(updatedProfile);
-    this.successMessage.set(
-      'Đã cập nhật thông tin trên giao diện. Dữ liệu sẽ được đồng bộ với hệ thống khi backend hoàn thiện.',
-    );
+    this.authService.updateProfile(updatedProfile).subscribe({
+      next: (savedProfile) => {
+        const saved = {
+          fullName: savedProfile.fullName,
+          username: savedProfile.username,
+          email: savedProfile.email,
+        };
+        this.savedProfile = saved;
+        this.profileForm.setValue(saved);
+        this.successMessage.set('Cập nhật thông tin tài khoản thành công.');
+      },
+      error: (error) => {
+        this.errorMessage.set(error?.error?.message || 'Không thể cập nhật thông tin tài khoản.');
+      },
+    });
   }
 
   protected onCancel(): void {

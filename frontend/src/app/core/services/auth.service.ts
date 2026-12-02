@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   TOKEN_STORAGE_KEY,
   USER_FULL_NAME_STORAGE_KEY,
+  USER_EMAIL_STORAGE_KEY,
   USER_ROLE_STORAGE_KEY,
   USERNAME_STORAGE_KEY,
 } from '../constants/auth.constants';
@@ -25,6 +26,7 @@ export class AuthService {
   readonly profile = signal({
     fullName: sessionStorage.getItem(USER_FULL_NAME_STORAGE_KEY)?.trim() || 'Người dùng',
     username: sessionStorage.getItem(USERNAME_STORAGE_KEY)?.trim() || '',
+    email: sessionStorage.getItem(USER_EMAIL_STORAGE_KEY)?.trim() || '',
   });
   readonly role = signal(sessionStorage.getItem(USER_ROLE_STORAGE_KEY)?.trim().toUpperCase() || 'USER');
 
@@ -74,17 +76,36 @@ export class AuthService {
     return this.profile().username;
   }
 
+  getEmail(): string {
+    return this.profile().email;
+  }
+
   isAdmin(): boolean {
     return this.role() === 'ADMIN';
   }
 
-  updateProfileLocally(profile: { fullName: string; username: string }): void {
+  updateProfile(profile: { fullName: string; username: string; email: string }): Observable<UserResponse> {
+    return this.http
+      .put<ApiResponse<UserResponse>>(`${this.apiUrl}/users/me`, profile)
+      .pipe(
+        map(unwrapApiResponse),
+        tap((updated) => this.updateProfileLocally(updated)),
+      );
+  }
+
+  updateProfileLocally(profile: { fullName: string; username: string; email?: string }): void {
     const updatedProfile = {
       fullName: profile.fullName.trim(),
       username: profile.username.trim(),
+      email: profile.email?.trim() || this.profile().email,
     };
     sessionStorage.setItem(USER_FULL_NAME_STORAGE_KEY, updatedProfile.fullName);
     sessionStorage.setItem(USERNAME_STORAGE_KEY, updatedProfile.username);
+    if (updatedProfile.email) {
+      sessionStorage.setItem(USER_EMAIL_STORAGE_KEY, updatedProfile.email);
+    } else {
+      sessionStorage.removeItem(USER_EMAIL_STORAGE_KEY);
+    }
     this.profile.set(updatedProfile);
   }
 
@@ -96,8 +117,9 @@ export class AuthService {
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     sessionStorage.removeItem(USER_FULL_NAME_STORAGE_KEY);
     sessionStorage.removeItem(USERNAME_STORAGE_KEY);
+    sessionStorage.removeItem(USER_EMAIL_STORAGE_KEY);
     sessionStorage.removeItem(USER_ROLE_STORAGE_KEY);
-    this.profile.set({ fullName: 'Người dùng', username: '' });
+    this.profile.set({ fullName: 'Người dùng', username: '', email: '' });
     this.role.set('USER');
   }
 
@@ -120,6 +142,13 @@ export class AuthService {
       sessionStorage.removeItem(USERNAME_STORAGE_KEY);
     }
 
+    const email = session.user?.email?.trim();
+    if (email) {
+      sessionStorage.setItem(USER_EMAIL_STORAGE_KEY, email);
+    } else {
+      sessionStorage.removeItem(USER_EMAIL_STORAGE_KEY);
+    }
+
     const role = session.user?.role?.trim().toUpperCase();
     if (role) {
       sessionStorage.setItem(USER_ROLE_STORAGE_KEY, role);
@@ -132,6 +161,7 @@ export class AuthService {
     this.profile.set({
       fullName: fullName || 'Người dùng',
       username: username || '',
+      email: email || '',
     });
   }
 

@@ -584,6 +584,24 @@ class UserServiceTest {
     }
 
     @Test
+    void changePassword_whenNewPasswordMatchesCurrentPassword_shouldNotChangePassword() {
+        User user = User.builder().userId(12L).passwordHash("old-hash").build();
+        ChangePasswordRequest request = ChangePasswordRequest.builder()
+                .currentPassword("old-password")
+                .newPassword("old-password")
+                .confirmPassword("old-password")
+                .build();
+        when(userRepository.findById(12L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("old-password", "old-hash")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.changePassword(12L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Mật khẩu mới không được trùng với mật khẩu hiện tại");
+        verify(passwordEncoder, never()).encode(anyString());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
     void changePassword_whenConfirmationDoesNotMatch_shouldNotChangePassword() {
         User user = User.builder().userId(12L).passwordHash("old-hash").build();
         ChangePasswordRequest request = ChangePasswordRequest.builder()

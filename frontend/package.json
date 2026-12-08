@@ -19,7 +19,10 @@
     "cypress:run:profile": "cypress run --spec cypress/e2e/profile-update.cy.ts",
     "cypress:run:change-password": "cypress run --spec cypress/e2e/change-password.cy.ts",
     "cypress:run:wallet-edit": "cypress run --spec cypress/e2e/wallet-edit.cy.ts",
-    "cypress:run:wallet-deactivate": "cypress run --spec cypress/e2e/wallet-deactivate.cy.ts"
+    "cypress:run:wallet-deactivate": "cypress run --spec cypress/e2e/wallet-deactivate.cy.ts",
+    "cypress:run:category-create": "cypress run --spec cypress/e2e/category-create.cy.ts",
+    "cypress:run:category-rename": "cypress run --spec cypress/e2e/category-rename.cy.ts",
+    "cypress:run:category-delete": "cypress run --spec cypress/e2e/category-delete.cy.ts"
   },
   "prettier": {
     "printWidth": 100,

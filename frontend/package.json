@@ -17,7 +17,8 @@
     "cypress:run:wallet-create": "cypress run --spec cypress/e2e/wallet-create-12-cases.cy.ts",
     "cypress:run:wallet-list": "cypress run --spec cypress/e2e/wallet-list-10-cases.cy.ts",
     "cypress:run:profile": "cypress run --spec cypress/e2e/profile-update.cy.ts",
-    "cypress:run:change-password": "cypress run --spec cypress/e2e/change-password.cy.ts"
+    "cypress:run:change-password": "cypress run --spec cypress/e2e/change-password.cy.ts",
+    "cypress:run:wallet-edit": "cypress run --spec cypress/e2e/wallet-edit.cy.ts"
   },
   "prettier": {
     "printWidth": 100,

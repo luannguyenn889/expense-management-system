@@ -22,7 +22,10 @@
     "cypress:run:wallet-deactivate": "cypress run --spec cypress/e2e/wallet-deactivate.cy.ts",
     "cypress:run:category-create": "cypress run --spec cypress/e2e/category-create.cy.ts",
     "cypress:run:category-rename": "cypress run --spec cypress/e2e/category-rename.cy.ts",
-    "cypress:run:category-delete": "cypress run --spec cypress/e2e/category-delete.cy.ts"
+    "cypress:run:category-delete": "cypress run --spec cypress/e2e/category-delete.cy.ts",
+    "cypress:run:category-type": "cypress run --spec cypress/e2e/category-type-filter.cy.ts",
+    "cypress:run:category-shared": "cypress run --spec cypress/e2e/category-shared-admin.cy.ts",
+    "cypress:run:e2e-segment1": "cypress run --spec cypress/e2e/e2e-flow-segment1.cy.ts"
   },
   "prettier": {
     "printWidth": 100,

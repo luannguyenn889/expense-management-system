@@ -11,6 +11,13 @@
     </a>
   </header>
 
+  @if (walletEditSuccessMessage()) {
+    <p class="wallet-success" role="status">
+      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+      {{ walletEditSuccessMessage() }}
+    </p>
+  }
+
   <section class="balance-banner" aria-label="Tổng số dư hiện có">
     <span class="balance-banner-icon material-symbols-outlined" aria-hidden="true">
       account_balance_wallet

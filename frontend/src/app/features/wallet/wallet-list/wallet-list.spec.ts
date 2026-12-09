@@ -516,6 +516,9 @@ describe('WalletList Component (17 Test Cases)', () => {
       walletName: 'Ví mới',
       walletType: 'MOMO',
     });
+    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain(
+      'Cập nhật thông tin ví thành công.',
+    );
     expect(walletService.getWallets).toHaveBeenCalledTimes(2);
   });
 });

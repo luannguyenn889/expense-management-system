@@ -352,6 +352,23 @@
   font-size: 12px;
 }
 
+.wallet-success {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid #cdebd9;
+  border-radius: 9px;
+  background: #eef8f2;
+  color: #26734a;
+  font-size: 12px;
+}
+
+.wallet-success .material-symbols-outlined {
+  font-size: 18px;
+}
+
 .wallet-add-action {
   display: inline-flex;
   min-height: 36px;

@@ -164,6 +164,7 @@ describe('U2.3: E2E Automation Test - Chỉnh Sửa Thông Tin Ví', () => {
     cy.wait('@updateWallet1');
     cy.wait('@reloadWallets');
     cy.get('#wallet-edit-title').should('not.exist');
+    cy.get('.wallet-success').should('be.visible').and('contain.text', 'Cập nhật thông tin ví thành công.');
     cy.contains('.wallet-details strong', 'Tiền mặt hằng ngày').should('be.visible');
   });
 
@@ -779,7 +780,10 @@ describe('U2.3: E2E Automation Test - Chỉnh Sửa Thông Tin Ví', () => {
     cy.wait('@updateWallet');
     cy.wait('@reloadWallets');
 
+    cy.get('.wallet-success').should('be.visible');
+
     cy.get('button[aria-label="Chỉnh sửa Ví Đã Cập Nhật"]').click();
+    cy.get('.wallet-success').should('not.exist');
     cy.get('.wallet-edit-form input[formControlName="walletName"]').should('have.value', 'Ví Đã Cập Nhật');
     cy.get('.wallet-edit-form select[formControlName="walletType"]').should('have.value', 'MOMO');
   });

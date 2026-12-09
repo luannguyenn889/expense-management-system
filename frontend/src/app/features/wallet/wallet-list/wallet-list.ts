@@ -37,6 +37,7 @@ export class WalletList implements OnInit {
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal('');
   protected readonly walletActionError = signal('');
+  protected readonly walletEditSuccessMessage = signal('');
   protected readonly isWalletActionLoading = signal(false);
   protected readonly pendingWalletAction = signal<{
     wallet: Wallet;
@@ -90,6 +91,7 @@ export class WalletList implements OnInit {
 
   protected openWalletEdit(wallet: Wallet): void {
     this.walletActionError.set('');
+    this.walletEditSuccessMessage.set('');
     this.walletEditForm.reset({
       walletName: wallet.walletName,
       walletType: wallet.walletType ?? 'CASH',
@@ -126,6 +128,7 @@ export class WalletList implements OnInit {
       .subscribe({
         next: () => {
           this.editingWallet.set(null);
+          this.walletEditSuccessMessage.set('Cập nhật thông tin ví thành công.');
           this.loadWallets();
         },
         error: (error: unknown) =>

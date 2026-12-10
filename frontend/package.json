@@ -25,7 +25,13 @@
     "cypress:run:category-delete": "cypress run --spec cypress/e2e/category-delete.cy.ts",
     "cypress:run:category-type": "cypress run --spec cypress/e2e/category-type-filter.cy.ts",
     "cypress:run:category-shared": "cypress run --spec cypress/e2e/category-shared-admin.cy.ts",
-    "cypress:run:e2e-segment1": "cypress run --spec cypress/e2e/e2e-flow-segment1.cy.ts"
+    "cypress:run:e2e-segment1": "cypress run --spec cypress/e2e/e2e-flow-segment1.cy.ts",
+    "cypress:run:wallet-transfer": "cypress run --spec cypress/e2e/wallet-transfer.cy.ts",
+    "cypress:run:wallet-deposit": "cypress run --spec cypress/e2e/wallet-deposit.cy.ts",
+    "cypress:run:transaction-update": "cypress run --spec cypress/e2e/transaction-update.cy.ts",
+    "cypress:run:transaction-history": "cypress run --spec cypress/e2e/transaction-history-filter.cy.ts",
+    "cypress:run:transaction-summary": "cypress run --spec cypress/e2e/transaction-summary.cy.ts",
+    "cypress:run:e2e-segment2": "cypress run --spec cypress/e2e/e2e-flow-segment2.cy.ts"
   },
   "prettier": {
     "printWidth": 100,

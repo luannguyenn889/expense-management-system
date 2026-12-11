@@ -1,0 +1,33 @@
+import { SecurityContext } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { DomSanitizer } from '@angular/platform-browser';
+import { describe, expect, it } from 'vitest';
+import { ChatMarkdownPipe } from './chat-markdown.pipe';
+
+describe('ChatMarkdownPipe', () => {
+  const render = (input: string): string => {
+    const pipe = TestBed.runInInjectionContext(() => new ChatMarkdownPipe());
+    const sanitizer = TestBed.inject(DomSanitizer);
+    return sanitizer.sanitize(SecurityContext.HTML, pipe.transform(input)) ?? '';
+  };
+
+  it('should render headings, bold text, bullet lists, and highlight VND currency safely', () => {
+    const html = render(
+      '### Tổng quan\n- **Ăn uống**: 3.500.000 đ (70%)\n- Di chuyển: 500.000 đ\n1. Cắt giảm chi tiêu phụ',
+    );
+
+    expect(html).toContain('<h4 class="md-heading">Tổng quan</h4>');
+    expect(html).toContain('<strong>Ăn uống</strong>');
+    expect(html).toContain('<span class="md-money">3.500.000 đ</span>');
+    expect(html).toContain('<ul class="md-list">');
+    expect(html).toContain('<ol class="md-list md-list-ordered">');
+  });
+
+  it('should escape raw HTML tags to prevent XSS', () => {
+    const html = render('<script>alert("xss")</script> **An toàn**');
+
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
+    expect(html).toContain('<strong>An toàn</strong>');
+  });
+});

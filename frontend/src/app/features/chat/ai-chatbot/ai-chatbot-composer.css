@@ -1,8 +1,14 @@
 .loading-bubble {
+  display: grid;
+  min-width: min(320px, 100%);
+  gap: 10px;
+}
+
+.loading-header {
   display: flex;
-  min-width: 240px;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .loading-dots {
@@ -27,9 +33,54 @@
 }
 
 .loading-caption {
+  flex: 1;
   margin: 0;
   color: var(--ai-muted);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.stop-button {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  border: 1px solid #e7b5b0;
+  border-radius: 7px;
+  background: #fff6f5;
+  color: #9e2f28;
+  cursor: pointer;
+  font: 700 11.5px 'Be Vietnam Pro', sans-serif;
+}
+
+.stop-button:hover {
+  background: #ffe6e4;
+}
+
+.stop-button .material-symbols-outlined {
+  font-size: 15px;
+}
+
+.loading-skeleton {
+  display: grid;
+  gap: 7px;
+}
+
+.loading-skeleton span {
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #edf1fa 25%, #f7f9fe 50%, #edf1fa 75%);
+  background-size: 200% 100%;
+  animation: chat-shimmer 1.4s infinite linear;
+}
+
+.loading-skeleton span:nth-child(2) {
+  width: 84%;
+}
+
+.loading-skeleton span:nth-child(3) {
+  width: 58%;
 }
 
 @keyframes chat-pulse {
@@ -43,6 +94,37 @@
     opacity: 1;
     transform: scale(1);
   }
+}
+
+@keyframes chat-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.scroll-bottom-btn {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 1px solid #c9d8f8;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgb(24 46 96 / 14%);
+  color: var(--ai-primary);
+  cursor: pointer;
+  font: 700 12px 'Be Vietnam Pro', sans-serif;
+}
+
+.scroll-bottom-btn .material-symbols-outlined {
+  font-size: 16px;
 }
 
 .chat-error-banner,
@@ -61,11 +143,16 @@
 
 .chat-error-banner {
   gap: 10px;
-  padding: 11px 18px;
+  padding: 11px 16px;
   border-top: 1px solid #f5cfcb;
   background: #fff4f3;
   color: #9e2f28;
-  font-size: 12.5px;
+  font-size: 13px;
+}
+
+.chat-error-banner:focus {
+  outline: 2px solid #c43d34;
+  outline-offset: -2px;
 }
 
 .chat-error-copy,
@@ -83,10 +170,10 @@
 
 .retry-button {
   display: inline-flex;
-  min-height: 32px;
+  min-height: 34px;
   align-items: center;
   gap: 5px;
-  padding: 0 11px;
+  padding: 0 12px;
   border: 1px solid #e2a49f;
   border-radius: 8px;
   background: #fff;
@@ -105,8 +192,8 @@
 
 .dismiss-error-button {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   place-items: center;
   border: 0;
   border-radius: 7px;
@@ -120,7 +207,7 @@
 }
 
 .composer-area {
-  padding: 14px 18px 16px;
+  padding: 12px 16px 14px;
   border-top: 1px solid var(--ai-line);
   background: var(--ai-surface);
 }
@@ -136,17 +223,16 @@
 .quick-chip {
   display: inline-flex;
   flex: 0 0 auto;
-  min-height: 32px;
+  min-height: 34px;
   align-items: center;
   gap: 6px;
   padding: 0 11px;
   border: 1px solid var(--ai-line);
   border-radius: 999px;
   background: #f8faff;
-  color: #3a4a69;
+  color: #344463;
   cursor: pointer;
-  font: 600 11px 'Be Vietnam Pro', sans-serif;
-  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+  font: 600 12px 'Be Vietnam Pro', sans-serif;
 }
 
 .quick-chip:hover:not(:disabled) {
@@ -162,15 +248,15 @@
 
 .composer-form {
   display: grid;
-  gap: 8px;
+  gap: 7px;
 }
 
 .composer-input-wrap {
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  padding: 8px 10px 8px 14px;
-  border: 1px solid #d5dceb;
+  padding: 7px 9px 7px 14px;
+  border: 1px solid #cfd7e7;
   border-radius: 12px;
   background: #fff;
 }
@@ -182,19 +268,19 @@
 
 .composer-input-wrap textarea {
   width: 100%;
-  min-height: 44px;
-  max-height: 140px;
-  padding: 6px 0;
+  min-height: 38px;
+  max-height: 136px;
+  padding: 7px 0;
   border: 0;
   outline: 0;
   resize: none;
   background: transparent;
   color: var(--ai-ink);
-  font: 400 13.5px / 1.5 'Be Vietnam Pro', sans-serif;
+  font: 400 14.5px / 1.5 'Be Vietnam Pro', sans-serif;
 }
 
 .composer-input-wrap textarea::placeholder {
-  color: #8c97ab;
+  color: #7e8aa0;
 }
 
 .send-button {
@@ -209,8 +295,7 @@
   background: var(--ai-primary);
   color: #fff;
   cursor: pointer;
-  font: 700 12.5px 'Be Vietnam Pro', sans-serif;
-  transition: background 150ms ease, opacity 150ms ease;
+  font: 700 13px 'Be Vietnam Pro', sans-serif;
 }
 
 .send-button:hover:not(:disabled) {
@@ -223,10 +308,12 @@
 
 .chat-page button:disabled {
   cursor: not-allowed;
-  opacity: 0.58;
+  opacity: 0.56;
 }
 
-.chat-page button:focus-visible {
+.chat-page button:focus-visible,
+.chat-page a:focus-visible,
+.chat-page input:focus-visible {
   outline: 2px solid var(--ai-primary);
   outline-offset: 2px;
 }
@@ -234,7 +321,7 @@
 .composer-meta {
   gap: 12px;
   color: var(--ai-muted);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .char-counter {
@@ -249,17 +336,23 @@
 
 .composer-validation-error {
   margin: 0;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-dots span {
+  .loading-dots span,
+  .loading-skeleton span {
     animation: none;
-    opacity: 0.7;
   }
 
   * {
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 1024px) {
+  .chat-workspace-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -273,7 +366,12 @@
   }
 
   .message-bubble {
-    max-width: 90%;
+    max-width: 92%;
+  }
+
+  .message-content,
+  .composer-input-wrap textarea {
+    font-size: 16px;
   }
 
   .composer-hint {
@@ -289,16 +387,18 @@
   .period-segmented {
     display: grid;
     width: 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .period-chip {
-    padding: 0 6px;
+    min-height: 44px;
+    padding: 0 4px;
     font-size: 11px;
   }
 
   .send-button {
-    padding: 0 12px;
+    min-height: 44px;
+    padding: 0 13px;
   }
 
   .send-button span:last-child {

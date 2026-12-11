@@ -1,0 +1,125 @@
+.ai-widget-root {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.ai-widget-panel {
+  width: min(430px, calc(100vw - 32px));
+  height: min(630px, calc(100vh - 108px));
+  overflow: hidden;
+  border: 1px solid #d9e1f2;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow:
+    0 20px 50px rgb(19 37 78 / 18%),
+    0 4px 14px rgb(19 37 78 / 8%);
+  animation: ai-drawer-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes ai-drawer-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ai-fab-pill {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563eb, #1d55d8);
+  box-shadow:
+    0 10px 26px rgb(37 99 235 / 34%),
+    0 2px 6px rgb(15 23 42 / 12%);
+  color: #fff;
+  cursor: pointer;
+  font: 700 14px 'Be Vietnam Pro', sans-serif;
+  letter-spacing: -0.1px;
+  transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.ai-fab-pill:hover {
+  background: linear-gradient(135deg, #1d55d8, #1e40af);
+  box-shadow:
+    0 14px 30px rgb(37 99 235 / 42%),
+    0 3px 8px rgb(15 23 42 / 14%);
+  transform: translateY(-1px);
+}
+
+.ai-fab-pill:active {
+  transform: translateY(0);
+}
+
+.ai-fab-pill:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.ai-fab-pill-open {
+  background: #1e293b;
+  box-shadow: 0 8px 20px rgb(15 23 42 / 26%);
+}
+
+.ai-fab-pill-open:hover {
+  background: #0f172a;
+}
+
+.ai-fab-icon {
+  font-size: 20px;
+}
+
+.ai-fab-badge {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 22%);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-widget-panel {
+    animation: none;
+  }
+
+  .ai-fab-pill {
+    transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .ai-widget-root {
+    right: 14px;
+    bottom: 14px;
+  }
+
+  .ai-widget-panel {
+    width: calc(100vw - 28px);
+    height: min(78vh, 600px);
+    border-radius: 16px;
+  }
+
+  .ai-fab-pill {
+    min-height: 46px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+}

@@ -41,6 +41,11 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'assistant',
+        loadComponent: () =>
+          import('./features/chat/ai-chatbot/ai-chatbot').then((module) => module.AiChatbot),
+      },
+      {
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile').then((module) => module.Profile),

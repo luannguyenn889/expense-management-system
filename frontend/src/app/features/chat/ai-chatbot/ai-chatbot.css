@@ -1,5 +1,7 @@
 :host {
   display: block;
+  height: 100%;
+  min-height: 0;
 }
 
 .chat-page {
@@ -19,8 +21,10 @@
 .chat-page-widget {
   display: flex;
   height: 100%;
+  min-height: 0;
   flex-direction: column;
   gap: 0;
+  overflow: hidden;
 }
 
 .chat-header,
@@ -162,6 +166,7 @@
   display: flex;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .chat-shell {
@@ -191,10 +196,12 @@
   display: flex;
   min-height: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 .chat-thread {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 22px;
   background:
@@ -416,40 +423,42 @@
   white-space: normal;
 }
 
-.message-markdown :is(.md-paragraph, .md-list) {
+:host ::ng-deep .message-markdown .md-paragraph,
+:host ::ng-deep .message-markdown .md-list {
   margin: 0 0 8px;
 }
 
-.message-markdown :is(.md-paragraph, .md-list):last-child {
+:host ::ng-deep .message-markdown .md-paragraph:last-child,
+:host ::ng-deep .message-markdown .md-list:last-child {
   margin-bottom: 0;
 }
 
-.message-markdown .md-heading {
+:host ::ng-deep .message-markdown .md-heading {
   margin: 10px 0 6px;
   color: var(--ai-ink);
   font-size: 14.5px;
   font-weight: 750;
 }
 
-.message-markdown .md-heading:first-child {
+:host ::ng-deep .message-markdown .md-heading:first-child {
   margin-top: 0;
 }
 
-.message-markdown .md-list {
+:host ::ng-deep .message-markdown .md-list {
   padding-left: 18px;
 }
 
-.message-markdown .md-list li {
+:host ::ng-deep .message-markdown .md-list li {
   margin-bottom: 4px;
 }
 
-.message-markdown .md-money {
+:host ::ng-deep .message-markdown .md-money {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #1648b8;
 }
 
-.message-markdown .md-code {
+:host ::ng-deep .message-markdown .md-code {
   padding: 1px 5px;
   border-radius: 5px;
   background: #eef2fa;

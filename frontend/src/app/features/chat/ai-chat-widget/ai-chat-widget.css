@@ -10,8 +10,10 @@
 }
 
 .ai-widget-panel {
+  display: flex;
+  flex-direction: column;
   width: min(430px, calc(100vw - 32px));
-  height: min(630px, calc(100vh - 108px));
+  height: min(640px, calc(100vh - 108px));
   overflow: hidden;
   border: 1px solid #d9e1f2;
   border-radius: 18px;
@@ -20,6 +22,13 @@
     0 20px 50px rgb(19 37 78 / 18%),
     0 4px 14px rgb(19 37 78 / 8%);
   animation: ai-drawer-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ai-widget-panel app-ai-chatbot {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
 }
 
 @keyframes ai-drawer-enter {

@@ -184,4 +184,59 @@ class GeminiAiProviderClientTest {
                 .contains("[REDACTED]")
                 .doesNotContain(TEST_API_KEY);
     }
+
+    @Test
+    @DisplayName("generateReply() khi prompt null hoặc userPrompt rỗng -> Ném IllegalArgumentException")
+    void generateReply_whenPromptNullOrBlank_shouldThrowIllegalArgumentException() {
+        assertThatThrownBy(() -> client.generateReply(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không được để trống");
+
+        assertThatThrownBy(() -> client.generateReply(new AiPromptPayload("sys", "   ")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không được để trống");
+    }
+
+    @Test
+    @DisplayName("generateReply() khi Gemini trả về HTTP 503 -> Ném AiProviderException 503")
+    void generateReply_whenProviderUnavailable503_shouldThrow503ServiceUnavailable() {
+        // 1. Arrange (Given)
+        mockServer.expect(requestTo(TEST_URL))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> client.generateReply(new AiPromptPayload("sys", "Phân tích")))
+                .isInstanceOf(AiProviderException.class)
+                .hasMessageContaining("tạm thời gián đoạn")
+                .extracting("status")
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("generateReply() khi candidates rỗng hoặc parts chỉ chứa khoảng trắng -> Ném AiProviderException 502")
+    void generateReply_whenCandidatesEmptyOrPartsBlank_shouldThrow502BadGateway() {
+        // 1. Arrange (Given)
+        String blankPartsJson = """
+                {
+                  "candidates": [
+                    {
+                      "content": {
+                        "parts": [
+                          { "text": "   " }
+                        ]
+                      }
+                    }
+                  ]
+                }
+                """;
+        mockServer.expect(requestTo(TEST_URL))
+                .andRespond(withSuccess(blankPartsJson, MediaType.APPLICATION_JSON));
+
+        // 2. Act & 3. Assert (When & Then)
+        assertThatThrownBy(() -> client.generateReply(new AiPromptPayload("sys", "Phân tích")))
+                .isInstanceOf(AiProviderException.class)
+                .hasMessageContaining("không trả về nội dung hợp lệ")
+                .extracting("status")
+                .isEqualTo(HttpStatus.BAD_GATEWAY);
+    }
 }

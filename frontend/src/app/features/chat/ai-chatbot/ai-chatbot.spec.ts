@@ -1,14 +1,38 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
-import { ChatResponse } from '../../../core/models/chat.model';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ChatResponse, FinancialSummary } from '../../../core/models/chat.model';
+import { ChatSessionService } from '../../../core/services/chat-session.service';
 import { ChatService } from '../../../core/services/chat.service';
 import { AiChatbot } from './ai-chatbot';
 
 describe('AiChatbot', () => {
+  const createMockSummary = (overrides?: Partial<FinancialSummary>): FinancialSummary => ({
+    userId: 1,
+    fromDate: '2026-12-01T00:00:00',
+    toDate: '2026-12-31T23:59:59',
+    totalIncome: 20000000,
+    totalExpense: 5000000,
+    netBalance: 15000000,
+    totalWalletBalance: 35000000,
+    transactionCount: 6,
+    categoryBreakdown: [
+      {
+        categoryId: 1,
+        categoryName: 'Ăn uống',
+        categoryType: 'EXPENSE',
+        totalAmount: 3500000,
+        percentage: 70,
+        transactionCount: 4,
+      },
+    ],
+    ...overrides,
+  });
+
   const createMockResponse = (overrides?: Partial<ChatResponse>): ChatResponse => ({
-    reply: 'Tổng chi tiêu tháng này là 3.500.000 đ, cao nhất là Ăn uống (2.000.000 đ).',
+    reply: '### Tổng quan\n- **Ăn uống**: 3.500.000 đ (70%)',
     fromDate: '2026-12-01T00:00:00',
     toDate: '2026-12-31T23:59:59',
     dataEmpty: false,
@@ -17,29 +41,41 @@ describe('AiChatbot', () => {
     ...overrides,
   });
 
-  it('should render welcome view and quick prompts initially', async () => {
-    const chatService = { sendMessage: vi.fn() };
+  beforeEach(() => {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.clear();
+    }
+  });
+
+  it('should render welcome view and load financial context summary panel', async () => {
+    const chatService = {
+      sendMessage: vi.fn(),
+      getFinancialSummary: vi.fn().mockReturnValue(of(createMockSummary())),
+    };
     await TestBed.configureTestingModule({
       imports: [AiChatbot],
-      providers: [{ provide: ChatService, useValue: chatService }],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AiChatbot);
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
+    expect(chatService.getFinancialSummary).toHaveBeenCalledOnce();
     expect(element.textContent).toContain('WealthWise AI');
+    expect(element.textContent).toContain('20.000.000');
+    expect(element.textContent).toContain('Ăn uống');
     expect(element.querySelectorAll('.quick-prompt-card').length).toBe(4);
-    expect(chatService.sendMessage).not.toHaveBeenCalled();
   });
 
-  it('should send question when clicking a quick prompt and render assistant reply', async () => {
+  it('should send quick prompt and render formatted markdown reply', async () => {
     const chatService = {
       sendMessage: vi.fn().mockReturnValue(of(createMockResponse())),
+      getFinancialSummary: vi.fn().mockReturnValue(of(createMockSummary())),
     };
     await TestBed.configureTestingModule({
       imports: [AiChatbot],
-      providers: [{ provide: ChatService, useValue: chatService }],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AiChatbot);
@@ -50,28 +86,22 @@ describe('AiChatbot', () => {
     ) as HTMLButtonElement;
     firstQuickPrompt.click();
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
 
     expect(chatService.sendMessage).toHaveBeenCalledOnce();
-    const sentPayload = chatService.sendMessage.mock.calls[0][0];
-    expect(sentPayload.message).toContain('tóm tắt tình hình thu chi');
-    expect(sentPayload.fromDate).toBeTruthy();
-    expect(sentPayload.toDate).toBeTruthy();
-
-    const bubbles = fixture.nativeElement.querySelectorAll('.message-bubble');
-    expect(bubbles.length).toBe(2);
-    expect(fixture.nativeElement.textContent).toContain('3.500.000 đ');
+    const markdownHtml = fixture.nativeElement.querySelector('.message-markdown')?.innerHTML ?? '';
+    expect(markdownHtml).toContain('<strong>Ăn uống</strong>');
+    expect(markdownHtml).toContain('md-money');
   });
 
-  it('should show loading indicator while waiting for AI response', async () => {
+  it('should show loading skeleton and cancel request when clicking Stop', async () => {
     const responseSubject = new Subject<ChatResponse>();
     const chatService = {
       sendMessage: vi.fn().mockReturnValue(responseSubject.asObservable()),
+      getFinancialSummary: vi.fn().mockReturnValue(of(createMockSummary())),
     };
     await TestBed.configureTestingModule({
       imports: [AiChatbot],
-      providers: [{ provide: ChatService, useValue: chatService }],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AiChatbot);
@@ -84,21 +114,20 @@ describe('AiChatbot', () => {
     textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const form = fixture.nativeElement.querySelector('.composer-form') as HTMLFormElement;
-    form.dispatchEvent(new Event('submit'));
+    (fixture.nativeElement.querySelector('.composer-form') as HTMLFormElement).dispatchEvent(
+      new Event('submit'),
+    );
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.loading-bubble')).not.toBeNull();
-    expect(
-      (fixture.nativeElement.querySelector('.send-button') as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(fixture.nativeElement.querySelector('.loading-skeleton')).not.toBeNull();
+    const stopButton = fixture.nativeElement.querySelector('.stop-button') as HTMLButtonElement;
+    expect(stopButton).not.toBeNull();
 
-    responseSubject.next(createMockResponse({ dataEmpty: true, reply: 'Chưa có giao dịch.' }));
-    responseSubject.complete();
+    stopButton.click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.loading-bubble')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Chưa có giao dịch trong kỳ');
+    expect(fixture.nativeElement.querySelector('.loading-skeleton')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Đã hủy yêu cầu phân tích');
   });
 
   it('should show error banner and allow retry without duplicating user bubble', async () => {
@@ -115,19 +144,17 @@ describe('AiChatbot', () => {
           ),
         )
         .mockReturnValueOnce(of(createMockResponse({ reply: 'Phản hồi thành công sau retry.' }))),
+      getFinancialSummary: vi.fn().mockReturnValue(of(createMockSummary())),
     };
     await TestBed.configureTestingModule({
       imports: [AiChatbot],
-      providers: [{ provide: ChatService, useValue: chatService }],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AiChatbot);
     fixture.detectChanges();
 
-    const firstQuickPrompt = fixture.nativeElement.querySelector(
-      '.quick-prompt-card',
-    ) as HTMLButtonElement;
-    firstQuickPrompt.click();
+    (fixture.nativeElement.querySelector('.quick-prompt-card') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     const errorBanner = fixture.nativeElement.querySelector('.chat-error-banner') as HTMLElement;
@@ -135,8 +162,7 @@ describe('AiChatbot', () => {
     expect(errorBanner.textContent).toContain('Trợ lý AI bị timeout');
     expect(fixture.nativeElement.querySelectorAll('.message-row-user').length).toBe(1);
 
-    const retryButton = fixture.nativeElement.querySelector('.retry-button') as HTMLButtonElement;
-    retryButton.click();
+    (fixture.nativeElement.querySelector('.retry-button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(chatService.sendMessage).toHaveBeenCalledTimes(2);
@@ -146,27 +172,82 @@ describe('AiChatbot', () => {
     expect(fixture.nativeElement.textContent).toContain('Phản hồi thành công sau retry.');
   });
 
-  it('should clear conversation when clicking reset button', async () => {
+  it('should validate custom date range and reload summary when applied', async () => {
     const chatService = {
-      sendMessage: vi.fn().mockReturnValue(of(createMockResponse())),
+      sendMessage: vi.fn(),
+      getFinancialSummary: vi.fn().mockReturnValue(of(createMockSummary())),
     };
     await TestBed.configureTestingModule({
       imports: [AiChatbot],
-      providers: [{ provide: ChatService, useValue: chatService }],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AiChatbot);
     fixture.detectChanges();
 
+    const periodChips = fixture.nativeElement.querySelectorAll(
+      '.period-chip',
+    ) as NodeListOf<HTMLButtonElement>;
+    periodChips[3].click();
+    fixture.detectChanges();
+
+    const dateInputs = fixture.nativeElement.querySelectorAll(
+      '.custom-range-bar input[type="date"]',
+    ) as NodeListOf<HTMLInputElement>;
+    dateInputs[0].value = '2026-12-20';
+    dateInputs[0].dispatchEvent(new Event('input'));
+    dateInputs[1].value = '2026-12-01';
+    dateInputs[1].dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('.custom-range-bar') as HTMLFormElement).dispatchEvent(
+      new Event('submit'),
+    );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'Ngày bắt đầu không được sau ngày kết thúc',
+    );
+    expect(chatService.getFinancialSummary).toHaveBeenCalledTimes(1);
+
+    dateInputs[0].value = '2026-11-01';
+    dateInputs[0].dispatchEvent(new Event('input'));
+    dateInputs[1].value = '2026-11-30';
+    dateInputs[1].dispatchEvent(new Event('input'));
+    (fixture.nativeElement.querySelector('.custom-range-bar') as HTMLFormElement).dispatchEvent(
+      new Event('submit'),
+    );
+    fixture.detectChanges();
+
+    expect(chatService.getFinancialSummary).toHaveBeenCalledTimes(2);
+    expect(chatService.getFinancialSummary).toHaveBeenLastCalledWith(
+      '2026-11-01T00:00:00',
+      '2026-11-30T23:59:59',
+    );
+  });
+
+  it('should clear conversation and reset session messages', async () => {
+    const chatService = {
+      sendMessage: vi.fn().mockReturnValue(of(createMockResponse())),
+      getFinancialSummary: vi.fn().mockReturnValue(of(createMockSummary())),
+    };
+    await TestBed.configureTestingModule({
+      imports: [AiChatbot],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
+    }).compileComponents();
+
+    const session = TestBed.inject(ChatSessionService);
+    const fixture = TestBed.createComponent(AiChatbot);
+    fixture.detectChanges();
+
     (fixture.nativeElement.querySelector('.quick-prompt-card') as HTMLButtonElement).click();
     fixture.detectChanges();
+    expect(session.messages().length).toBe(2);
 
-    const resetButton = fixture.nativeElement.querySelector('.reset-button') as HTMLButtonElement;
-    expect(resetButton).not.toBeNull();
-    resetButton.click();
+    (fixture.nativeElement.querySelector('.reset-button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
+    expect(session.messages().length).toBe(0);
     expect(fixture.nativeElement.querySelector('.chat-welcome')).not.toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('.message-bubble').length).toBe(0);
   });
 });

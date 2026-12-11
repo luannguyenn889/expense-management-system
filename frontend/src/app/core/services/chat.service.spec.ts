@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
-import { ChatResponse } from '../models/chat.model';
+import { ChatResponse, FinancialSummary } from '../models/chat.model';
 import { ChatService } from './chat.service';
 
 describe('ChatService', () => {
@@ -53,6 +53,38 @@ describe('ChatService', () => {
     req.flush({ code: 200, message: 'Success', data: mockResponse });
 
     expect(result).toEqual(mockResponse);
+  });
+
+  it('should fetch financial summary with optional date range', () => {
+    const mockSummary: FinancialSummary = {
+      userId: 1,
+      fromDate: '2026-12-01T00:00:00',
+      toDate: '2026-12-31T23:59:59',
+      totalIncome: 20000000,
+      totalExpense: 5000000,
+      netBalance: 15000000,
+      totalWalletBalance: 35000000,
+      transactionCount: 6,
+      categoryBreakdown: [],
+    };
+
+    let result: FinancialSummary | undefined;
+    chatService
+      .getFinancialSummary('2026-12-01T00:00:00', '2026-12-31T23:59:59')
+      .subscribe((data) => {
+        result = data;
+      });
+
+    const req = httpTesting.expectOne(
+      (request) =>
+        request.url === `${environment.apiUrl}/transactions/summary` &&
+        request.params.get('fromDate') === '2026-12-01T00:00:00' &&
+        request.params.get('toDate') === '2026-12-31T23:59:59',
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({ code: 200, message: 'Success', data: mockSummary });
+
+    expect(result).toEqual(mockSummary);
   });
 
   it('should throw error when backend returns null data', () => {

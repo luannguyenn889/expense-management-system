@@ -1,21 +1,56 @@
-<section class="chat-page" aria-labelledby="ai-chatbot-heading">
-  <header class="chat-header">
-    <div class="chat-heading-copy">
-      <p class="chat-eyebrow">TRỢ LÝ TÀI CHÍNH THÔNG MINH</p>
-      <div class="chat-title-row">
-        <h1 id="ai-chatbot-heading">WealthWise AI</h1>
-        <span class="verified-badge">
-          <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
-          Dữ liệu cá nhân bảo mật
+<section
+  class="chat-page"
+  [class.chat-page-widget]="isWidget()"
+  aria-labelledby="ai-chatbot-heading"
+>
+  @if (isWidget()) {
+    <header class="widget-header">
+      <div class="widget-title-group">
+        <span class="widget-brand-icon" aria-hidden="true">
+          <span class="material-symbols-outlined">auto_awesome</span>
         </span>
+        <div>
+          <h2 id="ai-chatbot-heading">WealthWise AI</h2>
+          <p class="widget-caption">Phân tích trên dữ liệu thật • {{ activePeriodLabel() }}</p>
+        </div>
       </div>
-      <p class="chat-subtitle">
-        Phân tích thu chi thực tế của bạn theo từng kỳ — không tự suy đoán hay bịa đặt số liệu.
-      </p>
-    </div>
 
-    <div class="chat-toolbar">
-      <div class="period-segmented" role="group" aria-label="Chọn kỳ phân tích">
+      <div class="widget-header-actions">
+        @if (hasMessages()) {
+          <button
+            type="button"
+            class="widget-icon-btn"
+            aria-label="Cuộc trò chuyện mới"
+            title="Cuộc trò chuyện mới"
+            [disabled]="isLoading()"
+            (click)="onClearConversation()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+          </button>
+        }
+        <button
+          type="button"
+          class="widget-icon-btn"
+          aria-label="Mở toàn màn hình"
+          title="Mở toàn màn hình"
+          (click)="requestExpand.emit()"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">open_in_full</span>
+        </button>
+        <button
+          type="button"
+          class="widget-icon-btn"
+          aria-label="Đóng trợ lý AI"
+          title="Đóng (Esc)"
+          (click)="requestClose.emit()"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="widget-period-bar">
+      <div class="period-segmented period-segmented-compact" role="group" aria-label="Chọn kỳ">
         @for (option of periodOptions; track option.value) {
           <button
             type="button"
@@ -25,233 +60,474 @@
             [disabled]="isLoading()"
             (click)="onSelectPeriod(option.value)"
           >
-            {{ option.label }}
+            {{ option.shortLabel }}
           </button>
         }
       </div>
 
-      @if (hasMessages()) {
-        <button
-          type="button"
-          class="reset-button"
-          [disabled]="isLoading()"
-          (click)="onClearConversation()"
-        >
-          <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
-          <span>Cuộc trò chuyện mới</span>
-        </button>
+      <button
+        type="button"
+        class="context-toggle-btn"
+        [attr.aria-expanded]="isContextExpanded()"
+        (click)="onToggleContextPanel()"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">query_stats</span>
+        <span>Số liệu kỳ</span>
+      </button>
+    </div>
+  } @else {
+    <header class="chat-header">
+      <div class="chat-heading-copy">
+        <p class="chat-eyebrow">TRỢ LÝ TÀI CHÍNH THÔNG MINH</p>
+        <div class="chat-title-row">
+          <h1 id="ai-chatbot-heading">WealthWise AI</h1>
+          <span class="verified-badge">
+            <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+            Dữ liệu cá nhân bảo mật
+          </span>
+        </div>
+        <p class="chat-subtitle">
+          Phân tích thu chi thực tế của bạn theo từng kỳ — đối chiếu trực tiếp, không bịa đặt số liệu.
+        </p>
+      </div>
+
+      <div class="chat-toolbar">
+        <div class="period-segmented" role="group" aria-label="Chọn kỳ phân tích">
+          @for (option of periodOptions; track option.value) {
+            <button
+              type="button"
+              class="period-chip"
+              [class.active]="selectedPeriod() === option.value"
+              [attr.aria-pressed]="selectedPeriod() === option.value"
+              [disabled]="isLoading()"
+              (click)="onSelectPeriod(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+
+        @if (hasMessages()) {
+          <button
+            type="button"
+            class="reset-button"
+            [disabled]="isLoading()"
+            (click)="onClearConversation()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+            <span>Cuộc trò chuyện mới</span>
+          </button>
+        }
+      </div>
+    </header>
+  }
+
+  @if (isCustomPeriod()) {
+    <form
+      class="custom-range-bar"
+      [formGroup]="customRangeForm"
+      (ngSubmit)="onApplyCustomRange()"
+      aria-label="Chọn khoảng thời gian tùy chỉnh"
+    >
+      <label class="date-field">
+        <span>Từ ngày</span>
+        <input type="date" formControlName="fromDate" />
+      </label>
+      <label class="date-field">
+        <span>Đến ngày</span>
+        <input type="date" formControlName="toDate" />
+      </label>
+      <button type="submit" class="apply-range-btn" [disabled]="isLoading()">Áp dụng</button>
+      @if (customRangeError()) {
+        <p class="custom-range-error" role="alert">{{ customRangeError() }}</p>
+      }
+    </form>
+  }
+
+  @if (isWidget() && isContextExpanded()) {
+    <div class="widget-context-strip" aria-label="Tóm tắt dữ liệu kỳ đang chọn">
+      @if (isSummaryLoading()) {
+        <div class="context-skeleton-row" aria-busy="true">
+          <span></span><span></span><span></span>
+        </div>
+      } @else if (summary(); as data) {
+        <div class="mini-kpi-grid">
+          <div class="mini-kpi">
+            <span>Thu nhập</span>
+            <strong class="kpi-income">{{ data.totalIncome | currencyVnd }}</strong>
+          </div>
+          <div class="mini-kpi">
+            <span>Chi tiêu</span>
+            <strong class="kpi-expense">{{ data.totalExpense | currencyVnd }}</strong>
+          </div>
+          <div class="mini-kpi">
+            <span>Ròng ({{ data.transactionCount }} GD)</span>
+            <strong [class.kpi-expense]="data.netBalance < 0">{{
+              data.netBalance | currencyVnd
+            }}</strong>
+          </div>
+        </div>
+      } @else if (summaryError()) {
+        <p class="context-error-text">{{ summaryError() }}</p>
       }
     </div>
-  </header>
+  }
 
-  <div class="chat-shell">
-    <div
-      #messageList
-      class="chat-thread"
-      role="log"
-      aria-live="polite"
-      aria-label="Lịch sử hội thoại với trợ lý AI"
-      [attr.aria-busy]="isLoading()"
-    >
-      @if (!hasMessages() && !isLoading()) {
-        <div class="chat-welcome">
-          <div class="ai-emblem" aria-hidden="true">
-            <span class="material-symbols-outlined">auto_awesome</span>
+  <div class="chat-workspace-grid" [class.chat-workspace-widget]="isWidget()">
+    <div class="chat-shell">
+      <div class="chat-thread-wrap">
+        <div
+          #messageList
+          class="chat-thread"
+          role="log"
+          aria-live="polite"
+          aria-label="Lịch sử hội thoại với trợ lý AI"
+          [attr.aria-busy]="isLoading()"
+          (scroll)="onThreadScroll()"
+        >
+          @if (!hasMessages() && !isLoading()) {
+            <div class="chat-welcome">
+              <div class="ai-emblem" aria-hidden="true">
+                <span class="material-symbols-outlined">auto_awesome</span>
+              </div>
+              <h2>Bạn muốn phân tích tài chính điều gì?</h2>
+              <p>
+                Đang đối chiếu kỳ <strong>{{ activePeriodLabel() }}</strong
+                >. Chọn nhanh gợi ý bên dưới hoặc đặt câu hỏi trực tiếp.
+              </p>
+
+              <div class="quick-prompt-grid">
+                @for (item of quickPrompts; track item.id) {
+                  <button
+                    type="button"
+                    class="quick-prompt-card"
+                    [disabled]="isLoading()"
+                    (click)="onQuickPromptClick(item.prompt)"
+                  >
+                    <span class="quick-prompt-icon material-symbols-outlined" aria-hidden="true">
+                      {{ item.icon }}
+                    </span>
+                    <span class="quick-prompt-copy">
+                      <strong>{{ item.label }}</strong>
+                      @if (!isWidget()) {
+                        <small>{{ item.description }}</small>
+                      }
+                    </span>
+                    <span class="quick-prompt-arrow material-symbols-outlined" aria-hidden="true">
+                      arrow_forward
+                    </span>
+                  </button>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="message-stack">
+              @for (msg of messages(); track msg.id) {
+                <article
+                  class="message-row"
+                  [class.message-row-user]="msg.role === 'user'"
+                  [class.message-row-assistant]="msg.role === 'assistant'"
+                >
+                  @if (msg.role === 'assistant') {
+                    <div class="avatar avatar-ai" aria-hidden="true">
+                      <span class="material-symbols-outlined">auto_awesome</span>
+                    </div>
+                  }
+
+                  <div class="message-bubble" [class.bubble-user]="msg.role === 'user'">
+                    <div class="message-meta">
+                      <span class="sender-label">
+                        {{ msg.role === 'user' ? 'Bạn' : 'WealthWise AI' }}
+                      </span>
+                      @if (msg.periodLabel) {
+                        <span class="meta-pill">{{ msg.periodLabel }}</span>
+                      }
+                      @if (msg.timestamp) {
+                        <time class="message-time">{{ msg.timestamp }}</time>
+                      }
+                    </div>
+
+                    @if (msg.role === 'assistant') {
+                      <div
+                        class="message-content message-markdown"
+                        [innerHTML]="msg.content | chatMarkdown"
+                      ></div>
+                    } @else {
+                      <div class="message-content">{{ msg.content }}</div>
+                    }
+
+                    @if (msg.role === 'assistant') {
+                      <div class="message-footer">
+                        @if (msg.dataEmpty) {
+                          <span class="empty-data-badge">
+                            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                            Chưa có giao dịch trong kỳ
+                          </span>
+                        }
+                        <button
+                          type="button"
+                          class="copy-button"
+                          [attr.aria-label]="'Sao chép phản hồi của WealthWise AI'"
+                          (click)="onCopyReply(msg)"
+                        >
+                          <span class="material-symbols-outlined" aria-hidden="true">
+                            {{ copiedMessageId() === msg.id ? 'check' : 'content_copy' }}
+                          </span>
+                          <span>{{
+                            copiedMessageId() === msg.id ? 'Đã sao chép' : 'Sao chép'
+                          }}</span>
+                        </button>
+                      </div>
+                    }
+                  </div>
+
+                  @if (msg.role === 'user') {
+                    <div class="avatar avatar-user" aria-hidden="true">
+                      <span class="material-symbols-outlined">person</span>
+                    </div>
+                  }
+                </article>
+              }
+
+              @if (isLoading()) {
+                <article
+                  class="message-row message-row-assistant"
+                  aria-label="Đang chờ phản hồi từ AI"
+                >
+                  <div class="avatar avatar-ai" aria-hidden="true">
+                    <span class="material-symbols-outlined">auto_awesome</span>
+                  </div>
+                  <div class="message-bubble loading-bubble">
+                    <div class="loading-header">
+                      <div class="loading-dots" aria-hidden="true">
+                        <span></span><span></span><span></span>
+                      </div>
+                      <p class="loading-caption">{{ loadingStatusText() }}</p>
+                      <button
+                        type="button"
+                        class="stop-button"
+                        aria-label="Dừng yêu cầu đang xử lý"
+                        (click)="onCancelRequest()"
+                      >
+                        <span class="material-symbols-outlined" aria-hidden="true">stop_circle</span>
+                        <span>Dừng</span>
+                      </button>
+                    </div>
+                    <div class="loading-skeleton" aria-hidden="true">
+                      <span></span>
+                      <span></span>
+                      <span></span>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </div>
+
+        @if (showScrollToBottom()) {
+          <button
+            type="button"
+            class="scroll-bottom-btn"
+            aria-label="Cuộn xuống tin nhắn mới nhất"
+            (click)="onScrollToBottomClick()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
+            <span>Mới nhất</span>
+          </button>
+        }
+      </div>
+
+      @if (errorMessage()) {
+        <div #errorBanner class="chat-error-banner" role="alert" tabindex="-1">
+          <div class="chat-error-copy">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>{{ errorMessage() }}</span>
           </div>
-          <h2>Bạn muốn phân tích tài chính điều gì hôm nay?</h2>
-          <p>
-            Đang phân tích dữ liệu cho kỳ <strong>{{ activePeriodLabel() }}</strong
-            >. Chọn nhanh một gợi ý bên dưới hoặc đặt câu hỏi trực tiếp.
-          </p>
-
-          <div class="quick-prompt-grid">
-            @for (item of quickPrompts; track item.id) {
+          <div class="chat-error-actions">
+            @if (lastFailedRequest()) {
               <button
                 type="button"
-                class="quick-prompt-card"
+                class="retry-button"
+                [disabled]="isLoading()"
+                (click)="onRetry()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">replay</span>
+                Thử lại
+              </button>
+            }
+            <button
+              type="button"
+              class="dismiss-error-button"
+              aria-label="Đóng thông báo lỗi"
+              (click)="onDismissError()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      }
+
+      <div class="composer-area">
+        @if (hasMessages()) {
+          <div class="quick-chips-row" aria-label="Gợi ý câu hỏi tiếp theo">
+            @for (item of followUpPrompts(); track item.label) {
+              <button
+                type="button"
+                class="quick-chip"
                 [disabled]="isLoading()"
                 (click)="onQuickPromptClick(item.prompt)"
               >
-                <span class="quick-prompt-icon material-symbols-outlined" aria-hidden="true">
-                  {{ item.icon }}
-                </span>
-                <span class="quick-prompt-copy">
-                  <strong>{{ item.label }}</strong>
-                  <small>{{ item.description }}</small>
-                </span>
-                <span class="quick-prompt-arrow material-symbols-outlined" aria-hidden="true">
-                  arrow_forward
-                </span>
+                <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+                <span>{{ item.label }}</span>
               </button>
             }
           </div>
-        </div>
-      } @else {
-        <div class="message-stack">
-          @for (msg of messages(); track msg.id) {
-            <article
-              class="message-row"
-              [class.message-row-user]="msg.role === 'user'"
-              [class.message-row-assistant]="msg.role === 'assistant'"
+        }
+
+        <form class="composer-form" [formGroup]="chatForm" (ngSubmit)="onSubmit()">
+          <label class="visually-hidden" for="chat-message-input">Nhập câu hỏi tài chính</label>
+          <div class="composer-input-wrap">
+            <textarea
+              #composerInput
+              id="chat-message-input"
+              formControlName="message"
+              rows="1"
+              placeholder="Hỏi về thu chi, danh mục tốn nhiều nhất hoặc gợi ý tiết kiệm..."
+              [attr.maxlength]="maxMessageLength + 50"
+              [attr.aria-invalid]="
+                chatForm.controls.message.invalid && chatForm.controls.message.touched
+              "
+              (input)="onTextareaInput($event)"
+              (keydown)="onKeydown($event)"
+            ></textarea>
+
+            <button
+              type="submit"
+              class="send-button"
+              [disabled]="!canSubmit()"
+              aria-label="Gửi câu hỏi"
             >
-              @if (msg.role === 'assistant') {
-                <div class="avatar avatar-ai" aria-hidden="true">
-                  <span class="material-symbols-outlined">auto_awesome</span>
-                </div>
-              }
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ isLoading() ? 'hourglass_top' : 'send' }}
+              </span>
+              <span>{{ isLoading() ? 'Đang gửi' : 'Gửi' }}</span>
+            </button>
+          </div>
 
-              <div class="message-bubble" [class.bubble-user]="msg.role === 'user'">
-                <div class="message-meta">
-                  <span class="sender-label">
-                    {{ msg.role === 'user' ? 'Bạn' : 'WealthWise AI' }}
-                  </span>
-                  @if (msg.periodLabel) {
-                    <span class="meta-pill">{{ msg.periodLabel }}</span>
-                  }
-                  @if (msg.timestamp) {
-                    <time class="message-time">{{ msg.timestamp }}</time>
-                  }
-                </div>
+          <div class="composer-meta">
+            <span class="composer-hint">
+              <strong>Enter</strong> gửi • <strong>Shift+Enter</strong> xuống dòng •
+              <strong>/</strong> nhập nhanh
+            </span>
+            <span class="char-counter" [class.char-counter-over]="draftLength() > maxMessageLength">
+              {{ draftLength() }} / {{ maxMessageLength }}
+            </span>
+          </div>
 
-                <div class="message-content">{{ msg.content }}</div>
-
-                @if (msg.role === 'assistant') {
-                  <div class="message-footer">
-                    @if (msg.dataEmpty) {
-                      <span class="empty-data-badge">
-                        <span class="material-symbols-outlined" aria-hidden="true">info</span>
-                        Chưa có giao dịch trong kỳ
-                      </span>
-                    }
-                    <button
-                      type="button"
-                      class="copy-button"
-                      [attr.aria-label]="'Sao chép phản hồi của WealthWise AI'"
-                      (click)="onCopyReply(msg)"
-                    >
-                      <span class="material-symbols-outlined" aria-hidden="true">
-                        {{ copiedMessageId() === msg.id ? 'check' : 'content_copy' }}
-                      </span>
-                      <span>{{ copiedMessageId() === msg.id ? 'Đã sao chép' : 'Sao chép' }}</span>
-                    </button>
-                  </div>
-                }
-              </div>
-
-              @if (msg.role === 'user') {
-                <div class="avatar avatar-user" aria-hidden="true">
-                  <span class="material-symbols-outlined">person</span>
-                </div>
-              }
-            </article>
+          @if (chatForm.controls.message.errors?.['maxlength']) {
+            <p class="composer-validation-error" role="alert">
+              Câu hỏi không được vượt quá {{ maxMessageLength }} ký tự.
+            </p>
           }
-
-          @if (isLoading()) {
-            <article class="message-row message-row-assistant" aria-label="Đang chờ phản hồi từ AI">
-              <div class="avatar avatar-ai" aria-hidden="true">
-                <span class="material-symbols-outlined">auto_awesome</span>
-              </div>
-              <div class="message-bubble loading-bubble">
-                <div class="loading-dots" aria-hidden="true">
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </div>
-                <p class="loading-caption">
-                  WealthWise AI đang tổng hợp và phân tích dữ liệu {{ activePeriodLabel().toLowerCase() }}...
-                </p>
-              </div>
-            </article>
-          }
-        </div>
-      }
+        </form>
+      </div>
     </div>
 
-    @if (errorMessage()) {
-      <div class="chat-error-banner" role="alert">
-        <div class="chat-error-copy">
-          <span class="material-symbols-outlined" aria-hidden="true">error</span>
-          <span>{{ errorMessage() }}</span>
-        </div>
-        <div class="chat-error-actions">
-          @if (lastFailedRequest()) {
-            <button type="button" class="retry-button" [disabled]="isLoading()" (click)="onRetry()">
-              <span class="material-symbols-outlined" aria-hidden="true">replay</span>
-              Thử lại
-            </button>
-          }
+    @if (!isWidget()) {
+      <aside class="context-panel" aria-label="Bảng đối chiếu ngữ cảnh tài chính">
+        <div class="context-panel-head">
+          <div>
+            <p class="context-eyebrow">NGỮ CẢNH ĐỐI CHIẾU</p>
+            <h2>{{ activePeriodLabel() }}</h2>
+          </div>
           <button
             type="button"
-            class="dismiss-error-button"
-            aria-label="Đóng thông báo lỗi"
-            (click)="onDismissError()"
+            class="context-refresh-btn"
+            aria-label="Tải lại số liệu kỳ"
+            [disabled]="isSummaryLoading()"
+            (click)="loadFinancialSummary()"
           >
-            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            <span class="material-symbols-outlined" aria-hidden="true">sync</span>
           </button>
         </div>
-      </div>
-    }
 
-    <div class="composer-area">
-      @if (hasMessages()) {
-        <div class="quick-chips-row" aria-label="Gợi ý câu hỏi nhanh">
-          @for (item of quickPrompts; track item.id) {
-            <button
-              type="button"
-              class="quick-chip"
-              [disabled]="isLoading()"
-              (click)="onQuickPromptClick(item.prompt)"
-            >
-              <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>
-              <span>{{ item.label }}</span>
+        @if (isSummaryLoading()) {
+          <div class="context-skeleton-stack" aria-busy="true">
+            <span></span><span></span><span></span>
+          </div>
+        } @else if (summaryError()) {
+          <div class="context-empty-box">
+            <p>{{ summaryError() }}</p>
+            <button type="button" class="context-action-btn" (click)="loadFinancialSummary()">
+              Thử lại
             </button>
+          </div>
+        } @else if (summary(); as data) {
+          <div class="context-kpi-list">
+            <div class="context-kpi-item">
+              <span>Tổng thu nhập</span>
+              <strong class="kpi-income">{{ data.totalIncome | currencyVnd }}</strong>
+            </div>
+            <div class="context-kpi-item">
+              <span>Tổng chi tiêu</span>
+              <strong class="kpi-expense">{{ data.totalExpense | currencyVnd }}</strong>
+            </div>
+            <div class="context-kpi-item">
+              <span>Chênh lệch thu – chi</span>
+              <strong [class.kpi-expense]="data.netBalance < 0">{{
+                data.netBalance | currencyVnd
+              }}</strong>
+            </div>
+            <div class="context-kpi-item">
+              <span>Số giao dịch trong kỳ</span>
+              <strong>{{ data.transactionCount }} giao dịch</strong>
+            </div>
+            @if (expenseRatio() !== null) {
+              <div class="context-kpi-item">
+                <span>Tỷ lệ chi / thu</span>
+                <strong>{{ expenseRatio() }}%</strong>
+              </div>
+            }
+          </div>
+
+          @if (topExpenseCategories().length > 0) {
+            <div class="context-categories">
+              <h3>Top danh mục chi tiêu</h3>
+              @for (cat of topExpenseCategories(); track cat.categoryName) {
+                <div class="category-bar-item">
+                  <div class="category-bar-head">
+                    <span class="category-name">{{ cat.categoryName }}</span>
+                    <span class="category-pct">{{ cat.percentage }}%</span>
+                  </div>
+                  <div class="category-bar-track" aria-hidden="true">
+                    <div
+                      class="category-bar-fill"
+                      [style.width.%]="cat.percentage > 100 ? 100 : cat.percentage"
+                    ></div>
+                  </div>
+                  <small class="category-amount">{{ cat.totalAmount | currencyVnd }}</small>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="context-empty-box">
+              <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+              <p>Chưa có giao dịch chi tiêu nào trong {{ activePeriodLabel().toLowerCase() }}.</p>
+              <div class="context-empty-actions">
+                <button
+                  type="button"
+                  class="context-action-btn"
+                  (click)="onSelectPeriod('LAST_MONTH')"
+                >
+                  Xem tháng trước
+                </button>
+                <a class="context-link-btn" routerLink="/transactions">Mở sổ giao dịch</a>
+              </div>
+            </div>
           }
-        </div>
-      }
-
-      <form class="composer-form" [formGroup]="chatForm" (ngSubmit)="onSubmit()">
-        <label class="visually-hidden" for="chat-message-input">Nhập câu hỏi tài chính</label>
-        <div class="composer-input-wrap">
-          <textarea
-            id="chat-message-input"
-            formControlName="message"
-            rows="2"
-            placeholder="Hỏi về tổng chi, danh mục tốn nhiều tiền nhất hoặc gợi ý tiết kiệm..."
-            [attr.maxlength]="maxMessageLength + 50"
-            [attr.aria-invalid]="
-              chatForm.controls.message.invalid && chatForm.controls.message.touched
-            "
-            (keydown)="onKeydown($event)"
-          ></textarea>
-
-          <button
-            type="submit"
-            class="send-button"
-            [disabled]="!canSubmit()"
-            aria-label="Gửi câu hỏi"
-          >
-            <span class="material-symbols-outlined" aria-hidden="true">
-              {{ isLoading() ? 'hourglass_top' : 'send' }}
-            </span>
-            <span>{{ isLoading() ? 'Đang gửi' : 'Gửi' }}</span>
-          </button>
-        </div>
-
-        <div class="composer-meta">
-          <span class="composer-hint">
-            Nhấn <strong>Enter</strong> để gửi, <strong>Shift + Enter</strong> để xuống dòng
-          </span>
-          <span class="char-counter" [class.char-counter-over]="draftLength() > maxMessageLength">
-            {{ draftLength() }} / {{ maxMessageLength }}
-          </span>
-        </div>
-
-        @if (chatForm.controls.message.errors?.['maxlength']) {
-          <p class="composer-validation-error" role="alert">
-            Câu hỏi không được vượt quá {{ maxMessageLength }} ký tự.
-          </p>
         }
-      </form>
-    </div>
+      </aside>
+    }
   </div>
 </section>

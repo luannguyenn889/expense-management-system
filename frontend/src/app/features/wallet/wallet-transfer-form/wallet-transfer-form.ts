@@ -66,15 +66,17 @@ export class WalletTransferForm {
     note: this.formBuilder.nonNullable.control('', Validators.maxLength(500)),
   });
 
-  protected onSourceWalletChange(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const rawValue = select.value ? Number(select.value) : null;
-    this.selectedSourceWalletId.set(rawValue);
-    this.validationError.set('');
+  constructor() {
+    this.transferForm.controls.sourceWalletId.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((sourceId) => {
+        this.selectedSourceWalletId.set(sourceId);
+        this.validationError.set('');
 
-    if (rawValue !== null && this.transferForm.controls.destinationWalletId.value === rawValue) {
-      this.transferForm.controls.destinationWalletId.setValue(null);
-    }
+        if (sourceId !== null && this.transferForm.controls.destinationWalletId.value === sourceId) {
+          this.transferForm.controls.destinationWalletId.setValue(null);
+        }
+      });
   }
 
   protected onAmountInput(event: Event): void {

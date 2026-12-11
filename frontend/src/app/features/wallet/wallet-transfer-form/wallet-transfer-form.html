@@ -30,7 +30,7 @@
     <form [formGroup]="transferForm" (ngSubmit)="requestConfirmation()">
       <label class="field">
         <span>Ví nguồn</span>
-        <select formControlName="sourceWalletId" (change)="onSourceWalletChange($event)">
+        <select formControlName="sourceWalletId">
           <option [ngValue]="null">-- Chọn ví nguồn --</option>
           @for (wallet of activeWallets(); track wallet.walletId) {
             <option [ngValue]="wallet.walletId">

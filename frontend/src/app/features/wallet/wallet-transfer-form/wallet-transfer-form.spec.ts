@@ -49,7 +49,7 @@ describe('WalletTransferForm Component', () => {
     return { fixture, transactionService };
   }
 
-  it('should filter out inactive wallets and prevent selecting the same wallet', () => {
+  it('should filter out inactive wallets and exclude selected source wallet from destination options', () => {
     const { fixture } = setup();
     const el = fixture.nativeElement as HTMLElement;
     const selects = el.querySelectorAll<HTMLSelectElement>('select');
@@ -58,6 +58,15 @@ describe('WalletTransferForm Component', () => {
     expect(sourceOptions.join(' ')).toContain('Ví Tiền Mặt');
     expect(sourceOptions.join(' ')).toContain('Ví Ngân Hàng');
     expect(sourceOptions.join(' ')).not.toContain('Ví Đã Khóa');
+
+    // Chọn Ví Tiền Mặt ở ô Ví nguồn qua DOM select
+    selects[0].selectedIndex = 1;
+    selects[0].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const destOptions = Array.from(selects[1].options).map((opt) => opt.textContent);
+    expect(destOptions.join(' ')).not.toContain('Ví Tiền Mặt');
+    expect(destOptions.join(' ')).toContain('Ví Ngân Hàng');
   });
 
   it('should reject transfer amount exceeding source wallet balance', () => {
@@ -141,11 +150,23 @@ describe('WalletTransferForm Component', () => {
   it('should clear destination wallet if user selects the same wallet as source', () => {
     const { fixture } = setup();
     const component = fixture.componentInstance;
-    component['transferForm'].controls.destinationWalletId.setValue(2);
+    const selects = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLSelectElement>(
+      'select',
+    );
 
-    component['onSourceWalletChange']({ target: { value: '2' } } as unknown as Event);
+    // Ban đầu chọn Ví nguồn = 1 (index 1) và Ví đích = 2
+    selects[0].selectedIndex = 1;
+    selects[0].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    component['transferForm'].controls.destinationWalletId.setValue(2);
     fixture.detectChanges();
 
+    // Đổi Ví nguồn sang 2 (index 2, trùng với Ví đích đang chọn)
+    selects[0].selectedIndex = 2;
+    selects[0].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(component['transferForm'].controls.sourceWalletId.value).toBe(2);
     expect(component['transferForm'].controls.destinationWalletId.value).toBeNull();
   });
 

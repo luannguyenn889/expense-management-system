@@ -236,4 +236,91 @@ class ChatServiceTest {
                 .extracting("status")
                 .isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
     }
+
+    @Test
+    @DisplayName("ask() khi request null -> Ném IllegalArgumentException")
+    void ask_whenRequestIsNull_shouldThrowIllegalArgumentException() {
+        // 1. Act & 2. Assert (When & Then)
+        assertThatThrownBy(() -> chatService.ask(1L, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không được để trống");
+        verifyNoInteractions(transactionQueryService, financialPromptBuilder, aiProviderClient);
+    }
+
+    @Test
+    @DisplayName("ask() khi message dài đúng ngưỡng tối đa 1000 ký tự -> Xử lý thành công")
+    void ask_whenMessageAtExactMaxLength1000_shouldSucceed() {
+        // 1. Arrange (Given)
+        Long userId = 3L;
+        String exactMaxMessage = "a".repeat(1000);
+        ChatRequest request = ChatRequest.builder().message(exactMaxMessage).build();
+        FinancialSummaryDTO summary = FinancialSummaryDTO.builder().userId(userId).transactionCount(2L).build();
+        AiPromptPayload promptPayload = new AiPromptPayload("sys", exactMaxMessage);
+
+        when(transactionQueryService.getFinancialSummary(eq(userId), any(), any())).thenReturn(summary);
+        when(financialPromptBuilder.buildPrompt(summary, exactMaxMessage)).thenReturn(promptPayload);
+        when(aiProviderClient.generateReply(promptPayload)).thenReturn("Phân tích thành công.");
+        when(aiProviderClient.getProviderName()).thenReturn("gemini");
+
+        // 2. Act (When)
+        ChatResponse response = chatService.ask(userId, request);
+
+        // 3. Assert (Then)
+        assertThat(response.getReply()).isEqualTo("Phân tích thành công.");
+        assertThat(response.isDataEmpty()).isFalse();
+    }
+
+    @Test
+    @DisplayName("ask() khi chỉ truyền fromDate -> Tự động lấy toDate là thời điểm hiện tại")
+    void ask_whenOnlyFromDateProvided_shouldDefaultToDateToNow() {
+        // 1. Arrange (Given)
+        Long userId = 4L;
+        LocalDateTime fromDate = LocalDateTime.now().minusDays(7).withNano(0);
+        ChatRequest request = ChatRequest.builder()
+                .message("Chi tiêu 7 ngày qua")
+                .fromDate(fromDate)
+                .build();
+        FinancialSummaryDTO summary = FinancialSummaryDTO.builder().userId(userId).transactionCount(1L).build();
+        AiPromptPayload promptPayload = new AiPromptPayload("sys", "Chi tiêu 7 ngày qua");
+
+        when(transactionQueryService.getFinancialSummary(eq(userId), eq(fromDate), any(LocalDateTime.class)))
+                .thenReturn(summary);
+        when(financialPromptBuilder.buildPrompt(summary, "Chi tiêu 7 ngày qua")).thenReturn(promptPayload);
+        when(aiProviderClient.generateReply(promptPayload)).thenReturn("OK");
+        when(aiProviderClient.getProviderName()).thenReturn("gemini");
+
+        // 2. Act (When)
+        ChatResponse response = chatService.ask(userId, request);
+
+        // 3. Assert (Then)
+        assertThat(response.getFromDate()).isEqualTo(fromDate);
+        assertThat(response.getToDate()).isAfterOrEqualTo(fromDate);
+    }
+
+    @Test
+    @DisplayName("ask() khi chỉ truyền toDate -> Tự động lấy fromDate từ đầu tháng của toDate")
+    void ask_whenOnlyToDateProvided_shouldDefaultFromDateToStartOfMonth() {
+        // 1. Arrange (Given)
+        Long userId = 5L;
+        LocalDateTime toDate = LocalDateTime.of(2026, 11, 18, 23, 59, 59);
+        LocalDateTime expectedFrom = LocalDateTime.of(2026, 11, 1, 0, 0, 0);
+        ChatRequest request = ChatRequest.builder()
+                .message("Chi tiêu tới ngày 18/11")
+                .toDate(toDate)
+                .build();
+        FinancialSummaryDTO summary = FinancialSummaryDTO.builder().userId(userId).transactionCount(1L).build();
+        AiPromptPayload promptPayload = new AiPromptPayload("sys", "Chi tiêu tới ngày 18/11");
+
+        when(transactionQueryService.getFinancialSummary(userId, expectedFrom, toDate)).thenReturn(summary);
+        when(financialPromptBuilder.buildPrompt(summary, "Chi tiêu tới ngày 18/11")).thenReturn(promptPayload);
+        when(aiProviderClient.generateReply(promptPayload)).thenReturn("OK");
+        when(aiProviderClient.getProviderName()).thenReturn("gemini");
+
+        // 2. Act (When)
+        ChatResponse response = chatService.ask(userId, request);
+
+        // 3. Assert (Then)
+        assertThat(response.getFromDate()).isEqualTo(expectedFrom);
+        assertThat(response.getToDate()).isEqualTo(toDate);
+    }
 }

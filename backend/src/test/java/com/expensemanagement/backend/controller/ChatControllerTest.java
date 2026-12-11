@@ -142,4 +142,45 @@ class ChatControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
     }
+
+    @Test
+    @DisplayName("POST /api/v1/chat khi message vượt quá 1000 ký tự -> Trả về HTTP 400 Bad Request")
+    void askFinancialAssistant_whenMessageExceeds1000Chars_shouldReturn400BadRequest() throws Exception {
+        // 1. Arrange (Given)
+        String token = jwtTokenProvider.generateToken(10L);
+        ChatRequest request = ChatRequest.builder().message("x".repeat(1001)).build();
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(post("/api/v1/chat")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value("Câu hỏi không được vượt quá 1000 ký tự"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/chat khi AI Provider hết quota -> Trả về HTTP 429 Too Many Requests")
+    void askFinancialAssistant_whenAiQuotaExceeded_shouldReturn429TooManyRequests() throws Exception {
+        // 1. Arrange (Given)
+        Long userId = 10L;
+        String token = jwtTokenProvider.generateToken(userId);
+        ChatRequest request = ChatRequest.builder().message("Phân tích chi tiêu").build();
+
+        when(chatService.ask(eq(userId), any(ChatRequest.class)))
+                .thenThrow(new AiProviderException(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "Hệ thống AI đang vượt hạn mức sử dụng (quota). Vui lòng thử lại sau."
+                ));
+
+        // 2. Act & 3. Assert (When & Then)
+        mockMvc.perform(post("/api/v1/chat")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(429))
+                .andExpect(jsonPath("$.message").value("Hệ thống AI đang vượt hạn mức sử dụng (quota). Vui lòng thử lại sau."));
+    }
 }

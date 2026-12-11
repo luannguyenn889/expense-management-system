@@ -250,4 +250,95 @@ describe('AiChatbot', () => {
     expect(session.messages().length).toBe(0);
     expect(fixture.nativeElement.querySelector('.chat-welcome')).not.toBeNull();
   });
+
+  it('should submit message on Enter key and allow newline on Shift+Enter', async () => {
+    const chatService = {
+      sendMessage: vi.fn().mockReturnValue(of(createMockResponse())),
+      getFinancialSummary: vi.fn().mockReturnValue(of(createMockSummary())),
+    };
+    await TestBed.configureTestingModule({
+      imports: [AiChatbot],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AiChatbot);
+    fixture.detectChanges();
+
+    const textarea = fixture.nativeElement.querySelector(
+      '#chat-message-input',
+    ) as HTMLTextAreaElement;
+    textarea.value = 'Kiểm tra chi tiêu';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true }));
+    fixture.detectChanges();
+    expect(chatService.sendMessage).not.toHaveBeenCalled();
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: false }));
+    fixture.detectChanges();
+    expect(chatService.sendMessage).toHaveBeenCalledOnce();
+  });
+
+  it('should show validation error and disable submit when message exceeds 1000 characters', async () => {
+    const chatService = {
+      sendMessage: vi.fn(),
+      getFinancialSummary: vi.fn().mockReturnValue(of(createMockSummary())),
+    };
+    await TestBed.configureTestingModule({
+      imports: [AiChatbot],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AiChatbot);
+    fixture.detectChanges();
+
+    const textarea = fixture.nativeElement.querySelector(
+      '#chat-message-input',
+    ) as HTMLTextAreaElement;
+    textarea.value = 'a'.repeat(1005);
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const sendButton = fixture.nativeElement.querySelector('.send-button') as HTMLButtonElement;
+    expect(sendButton.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('không được vượt quá 1000 ký tự');
+  });
+
+  it('should render empty context guidance and switch to LAST_MONTH when action button clicked', async () => {
+    const chatService = {
+      sendMessage: vi.fn(),
+      getFinancialSummary: vi
+        .fn()
+        .mockReturnValue(
+          of(
+            createMockSummary({
+              totalIncome: 0,
+              totalExpense: 0,
+              netBalance: 0,
+              transactionCount: 0,
+              categoryBreakdown: [],
+            }),
+          ),
+        ),
+    };
+    await TestBed.configureTestingModule({
+      imports: [AiChatbot],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
+    }).compileComponents();
+
+    const session = TestBed.inject(ChatSessionService);
+    const fixture = TestBed.createComponent(AiChatbot);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Chưa có giao dịch chi tiêu nào');
+    const switchBtn = fixture.nativeElement.querySelector(
+      '.context-action-btn',
+    ) as HTMLButtonElement;
+    switchBtn.click();
+    fixture.detectChanges();
+
+    expect(session.selectedPeriod()).toBe('LAST_MONTH');
+    expect(chatService.getFinancialSummary).toHaveBeenCalledTimes(2);
+  });
 });

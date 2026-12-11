@@ -30,4 +30,27 @@ describe('ChatMarkdownPipe', () => {
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('<strong>An toàn</strong>');
   });
+
+  it('should return empty string for null or undefined input', () => {
+    const pipe = TestBed.runInInjectionContext(() => new ChatMarkdownPipe());
+
+    expect(pipe.transform(null)).toBe('');
+    expect(pipe.transform(undefined)).toBe('');
+    expect(pipe.transform('')).toBe('');
+  });
+
+  it('should render inline code and separate paragraphs cleanly', () => {
+    const html = render('Đoạn 1 với `EXPENSE`\n\nĐoạn 2 tiếp theo');
+
+    expect(html).toContain('<code class="md-code">EXPENSE</code>');
+    expect(html).toContain('<p class="md-paragraph">Đoạn 1 với <code class="md-code">EXPENSE</code></p>');
+    expect(html).toContain('<p class="md-paragraph">Đoạn 2 tiếp theo</p>');
+  });
+
+  it('should highlight VND and ₫ currency formats with md-money class', () => {
+    const html = render('Thu: 12.500.000 VND và Chi: 1.250.000₫');
+
+    expect(html).toContain('<span class="md-money">12.500.000 VND</span>');
+    expect(html).toContain('<span class="md-money">1.250.000₫</span>');
+  });
 });

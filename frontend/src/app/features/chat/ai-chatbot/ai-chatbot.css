@@ -1,0 +1,402 @@
+:host {
+  display: block;
+}
+
+.chat-page {
+  --ai-primary: #2864e8;
+  --ai-primary-hover: #1d55d8;
+  --ai-violet: #6d28d9;
+  --ai-violet-soft: #f3effe;
+  --ai-ink: #1b2435;
+  --ai-muted: #58657c;
+  --ai-line: #e6eaf2;
+  --ai-surface: #fff;
+  display: grid;
+  gap: 18px;
+  color: var(--ai-ink);
+}
+
+.chat-header,
+.chat-title-row,
+.chat-toolbar,
+.message-meta,
+.message-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.chat-header,
+.message-footer {
+  justify-content: space-between;
+}
+
+.chat-header {
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.chat-eyebrow {
+  margin: 0 0 6px;
+  color: var(--ai-violet);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.15px;
+}
+
+.chat-title-row,
+.chat-toolbar {
+  gap: 10px;
+}
+
+.chat-header h1 {
+  margin: 0;
+  font: 800 clamp(21px, 2.4vw, 28px) / 1.2 'Be Vietnam Pro', sans-serif;
+  letter-spacing: -0.7px;
+}
+
+.verified-badge,
+.empty-data-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.verified-badge {
+  padding: 4px 10px;
+  border: 1px solid #d9f2e7;
+  background: #edfbf4;
+  color: #137352;
+}
+
+.verified-badge .material-symbols-outlined {
+  font-size: 15px;
+}
+
+.chat-subtitle {
+  margin: 6px 0 0;
+  color: var(--ai-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.period-segmented {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--ai-line);
+  border-radius: 10px;
+  background: var(--ai-surface);
+}
+
+.period-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ai-muted);
+  cursor: pointer;
+  font: 600 12px 'Be Vietnam Pro', sans-serif;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.period-chip:hover:not(:disabled) {
+  background: #f1f5fe;
+  color: var(--ai-primary);
+}
+
+.period-chip.active {
+  background: var(--ai-primary);
+  color: #fff;
+}
+
+.reset-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--ai-line);
+  border-radius: 10px;
+  background: var(--ai-surface);
+  color: var(--ai-ink);
+  cursor: pointer;
+  font: 600 12px 'Be Vietnam Pro', sans-serif;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.reset-button:hover:not(:disabled) {
+  border-color: #cbd5e8;
+  background: #f5f8ff;
+}
+
+.reset-button .material-symbols-outlined {
+  font-size: 17px;
+}
+
+.chat-shell {
+  display: flex;
+  min-height: clamp(520px, 68vh, 720px);
+  max-height: 76vh;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--ai-line);
+  border-radius: 16px;
+  background: var(--ai-surface);
+  box-shadow: 0 8px 28px rgb(28 42 74 / 5%);
+}
+
+.chat-thread {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top right, rgb(109 40 217 / 4%), transparent 34%),
+    radial-gradient(circle at bottom left, rgb(40 100 232 / 4%), transparent 38%),
+    #f7f9fd;
+}
+
+.chat-welcome {
+  display: grid;
+  max-width: 780px;
+  margin: 18px auto 8px;
+  justify-items: center;
+  text-align: center;
+}
+
+.ai-emblem,
+.quick-prompt-icon,
+.avatar {
+  display: grid;
+  place-items: center;
+}
+
+.ai-emblem {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #2864e8, #7c3aed);
+  box-shadow: 0 10px 24px rgb(76 62 224 / 22%);
+  color: #fff;
+}
+
+.ai-emblem .material-symbols-outlined {
+  font-size: 28px;
+}
+
+.chat-welcome h2 {
+  margin: 18px 0 8px;
+  font: 750 clamp(18px, 2vw, 22px) / 1.3 'Be Vietnam Pro', sans-serif;
+  letter-spacing: -0.4px;
+}
+
+.chat-welcome > p {
+  max-width: 520px;
+  margin: 0 0 24px;
+  color: var(--ai-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.quick-prompt-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  text-align: left;
+}
+
+.quick-prompt-card {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--ai-line);
+  border-radius: 12px;
+  background: var(--ai-surface);
+  color: var(--ai-ink);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.quick-prompt-card:hover:not(:disabled) {
+  border-color: #b9cdf8;
+  background: #fbfcff;
+  box-shadow: 0 6px 18px rgb(40 100 232 / 8%);
+}
+
+.quick-prompt-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 10px;
+  background: var(--ai-violet-soft);
+  color: var(--ai-violet);
+  font-size: 20px;
+}
+
+.quick-prompt-copy {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.quick-prompt-copy strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.quick-prompt-copy small {
+  color: var(--ai-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.quick-prompt-arrow {
+  color: #93a1ba;
+  font-size: 18px;
+}
+
+.quick-prompt-card:hover:not(:disabled) .quick-prompt-arrow {
+  color: var(--ai-primary);
+}
+
+.message-stack {
+  display: grid;
+  gap: 18px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.message-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.message-row-user {
+  justify-content: flex-end;
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+}
+
+.avatar .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.avatar-ai {
+  background: linear-gradient(135deg, #2864e8, #7c3aed);
+  color: #fff;
+}
+
+.avatar-user {
+  background: #e9effc;
+  color: #2854b5;
+}
+
+.message-bubble {
+  max-width: min(72ch, 82%);
+  padding: 14px 16px;
+  border: 1px solid var(--ai-line);
+  border-radius: 14px;
+  background: var(--ai-surface);
+  box-shadow: 0 2px 10px rgb(24 38 72 / 4%);
+}
+
+.bubble-user {
+  border-color: var(--ai-primary);
+  background: var(--ai-primary);
+  color: #fff;
+  box-shadow: 0 6px 16px rgb(40 100 232 / 18%);
+}
+
+.message-meta {
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+
+.sender-label {
+  font-weight: 700;
+}
+
+.meta-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eef2fb;
+  color: #425372;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.bubble-user .meta-pill {
+  background: rgb(255 255 255 / 18%);
+  color: #fff;
+}
+
+.message-time {
+  color: var(--ai-muted);
+  font-size: 10px;
+}
+
+.bubble-user .message-time {
+  color: rgb(255 255 255 / 82%);
+}
+
+.message-content {
+  font-size: 13.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message-footer {
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #f0f2f7;
+}
+
+.empty-data-badge {
+  padding: 3px 8px;
+  background: #fff8e6;
+  color: #9a5b00;
+}
+
+.empty-data-badge .material-symbols-outlined,
+.copy-button .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.copy-button {
+  display: inline-flex;
+  min-height: 28px;
+  margin-left: auto;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--ai-line);
+  border-radius: 7px;
+  background: #f9fbff;
+  color: var(--ai-muted);
+  cursor: pointer;
+  font: 600 11px 'Be Vietnam Pro', sans-serif;
+}
+
+.copy-button:hover {
+  border-color: #c5d4f6;
+  background: #edf3ff;
+  color: var(--ai-primary);
+}

@@ -100,4 +100,32 @@ describe('ChatService', () => {
 
     expect(caughtError?.message).toBe('Dịch vụ AI chưa được cấu hình');
   });
+
+  it('should fetch financial summary without query params when dates are omitted', () => {
+    let result: FinancialSummary | undefined;
+    chatService.getFinancialSummary().subscribe((data) => {
+      result = data;
+    });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/transactions/summary`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys().length).toBe(0);
+    req.flush({
+      code: 200,
+      message: 'Success',
+      data: {
+        userId: 1,
+        fromDate: null,
+        toDate: null,
+        totalIncome: 0,
+        totalExpense: 0,
+        netBalance: 0,
+        totalWalletBalance: 0,
+        transactionCount: 0,
+        categoryBreakdown: [],
+      },
+    });
+
+    expect(result?.transactionCount).toBe(0);
+  });
 });

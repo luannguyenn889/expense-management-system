@@ -99,4 +99,27 @@ describe('AiChatWidget', () => {
     expect(session.isWidgetOpen()).toBe(false);
     expect(navigateSpy).toHaveBeenCalledWith('/assistant');
   });
+
+  it('should show message count badge on floating pill when closed with active messages', async () => {
+    const chatService = {
+      sendMessage: vi.fn(),
+      getFinancialSummary: vi.fn().mockReturnValue(of(null)),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [AiChatWidget],
+      providers: [provideRouter([]), { provide: ChatService, useValue: chatService }],
+    }).compileComponents();
+
+    const session = TestBed.inject(ChatSessionService);
+    session.appendMessage({ role: 'user', content: 'Xin chào', timestamp: '19:00' });
+    session.appendMessage({ role: 'assistant', content: 'Chào bạn!', timestamp: '19:00' });
+
+    const fixture = TestBed.createComponent(AiChatWidget);
+    fixture.detectChanges();
+
+    const badge = fixture.nativeElement.querySelector('.ai-fab-badge') as HTMLElement;
+    expect(badge).not.toBeNull();
+    expect(badge.textContent?.trim()).toBe('2');
+  });
 });

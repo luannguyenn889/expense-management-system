@@ -16,6 +16,7 @@ import com.expensemanagement.backend.repository.TransactionRepository;
 import com.expensemanagement.backend.repository.WalletRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -29,6 +30,14 @@ import java.util.Objects;
 public class BudgetService {
 
     private static final BigDecimal MAX_BUDGET_AMOUNT = new BigDecimal("9999999999999.99");
+    private static final BigDecimal DEFAULT_NEAR_THRESHOLD = new BigDecimal("80");
+    private static final BigDecimal DEFAULT_OVER_THRESHOLD = new BigDecimal("100");
+
+    @Value("${budget.warning.near-percentage:80}")
+    private BigDecimal nearWarningThreshold;
+
+    @Value("${budget.warning.over-percentage:100}")
+    private BigDecimal overWarningThreshold;
 
     private final BudgetRepository budgetRepository;
     private final CategoryRepository categoryRepository;
@@ -230,6 +239,18 @@ public class BudgetService {
         return calculateUsage(userId, budget);
     }
 
+    @Transactional(readOnly = true)
+    public List<BudgetUsageResponse> getBudgetAlerts(Long userId) {
+        if (userId == null) {
+            throw new UnauthorizedException("Vui lòng đăng nhập để xem cảnh báo ngân sách");
+        }
+        return budgetRepository.findByUserIdOrderByStartDateDesc(userId).stream()
+                .map(budget -> calculateUsage(userId, budget))
+                .filter(alert -> Boolean.TRUE.equals(alert.getIsActive()))
+                .filter(alert -> !"NORMAL".equals(alert.getWarningStatus()))
+                .toList();
+    }
+
     private BudgetUsageResponse calculateUsage(Long userId, Budget budget) {
         List<Long> walletIds = walletRepository.findByUserId(userId).stream()
                 .map(wallet -> wallet.getWalletId())
@@ -256,6 +277,26 @@ public class BudgetService {
                         .divide(budget.getBudgetAmount(), 2, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO.setScale(2);
 
+        BigDecimal nearThreshold = resolveThreshold(nearWarningThreshold, DEFAULT_NEAR_THRESHOLD);
+        BigDecimal overThreshold = resolveThreshold(overWarningThreshold, DEFAULT_OVER_THRESHOLD);
+        String warningStatus;
+        String warningMessage;
+        BigDecimal warningThreshold;
+
+        if (usagePercentage.compareTo(overThreshold) >= 0) {
+            warningStatus = "EXCEEDED";
+            warningMessage = "Ngân sách đã vượt hoặc đạt ngưỡng giới hạn";
+            warningThreshold = overThreshold;
+        } else if (usagePercentage.compareTo(nearThreshold) >= 0) {
+            warningStatus = "NEAR_LIMIT";
+            warningMessage = "Ngân sách đang gần đạt ngưỡng cảnh báo";
+            warningThreshold = nearThreshold;
+        } else {
+            warningStatus = "NORMAL";
+            warningMessage = "Ngân sách đang trong mức sử dụng bình thường";
+            warningThreshold = nearThreshold;
+        }
+
         return BudgetUsageResponse.builder()
                 .budgetId(budget.getBudgetId())
                 .categoryId(budget.getCategoryId())
@@ -266,7 +307,19 @@ public class BudgetService {
                 .startDate(budget.getStartDate())
                 .endDate(budget.getEndDate())
                 .isActive(budget.getIsActive())
+                .warningStatus(warningStatus)
+                .warningMessage(warningMessage)
+                .warningThreshold(warningThreshold)
                 .build();
+    }
+
+    private BigDecimal resolveThreshold(BigDecimal configured, BigDecimal defaultValue) {
+        if (configured == null
+                || configured.compareTo(BigDecimal.ZERO) <= 0
+                || configured.compareTo(new BigDecimal("100")) > 0) {
+            return defaultValue;
+        }
+        return configured;
     }
 
     private BudgetResponse mapToResponse(Budget budget) {

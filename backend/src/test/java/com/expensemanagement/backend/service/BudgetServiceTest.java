@@ -269,6 +269,99 @@ class BudgetServiceTest {
                 anyList(), anyLong(), any(), any()
         );
     }
+
+    @Test
+    void getBudgetUsage_returnsNearLimitWarningAtConfiguredThreshold() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L)
+                .budgetAmount(new BigDecimal("1000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .isActive(true)
+                .build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(walletRepository.findByUserId(7L)).thenReturn(List.of(
+                Wallet.builder().walletId(5L).userId(7L).build()
+        ));
+        when(transactionRepository.sumExpensesForBudget(
+                List.of(5L),
+                11L,
+                LocalDate.of(2026, 1, 1).atStartOfDay(),
+                LocalDate.of(2026, 1, 31).atTime(LocalTime.MAX)
+        )).thenReturn(new BigDecimal("850000"));
+
+        BudgetUsageResponse result = budgetService.getBudgetUsage(7L, 21L);
+
+        assertThat(result.getWarningStatus()).isEqualTo("NEAR_LIMIT");
+        assertThat(result.getWarningThreshold()).isEqualByComparingTo("80");
+    }
+
+    @Test
+    void getBudgetUsage_returnsExceededWarningAboveLimit() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L)
+                .budgetAmount(new BigDecimal("1000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .isActive(true)
+                .build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(walletRepository.findByUserId(7L)).thenReturn(List.of(
+                Wallet.builder().walletId(5L).userId(7L).build()
+        ));
+        when(transactionRepository.sumExpensesForBudget(
+                List.of(5L),
+                11L,
+                LocalDate.of(2026, 1, 1).atStartOfDay(),
+                LocalDate.of(2026, 1, 31).atTime(LocalTime.MAX)
+        )).thenReturn(new BigDecimal("1100000"));
+
+        BudgetUsageResponse result = budgetService.getBudgetUsage(7L, 21L);
+
+        assertThat(result.getWarningStatus()).isEqualTo("EXCEEDED");
+        assertThat(result.getWarningThreshold()).isEqualByComparingTo("100");
+        assertThat(result.getRemainingAmount()).isEqualByComparingTo("-100000");
+    }
+
+    @Test
+    void getBudgetAlerts_returnsEachWarningOnlyOncePerBudget() {
+        Budget nearBudget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L)
+                .budgetAmount(new BigDecimal("1000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .isActive(true)
+                .build();
+        Budget normalBudget = Budget.builder()
+                .budgetId(22L).userId(7L).categoryId(12L)
+                .budgetAmount(new BigDecimal("1000000"))
+                .startDate(LocalDate.of(2026, 2, 1))
+                .endDate(LocalDate.of(2026, 2, 28))
+                .isActive(true)
+                .build();
+        when(budgetRepository.findByUserIdOrderByStartDateDesc(7L))
+                .thenReturn(List.of(nearBudget, normalBudget));
+        when(walletRepository.findByUserId(7L)).thenReturn(List.of(
+                Wallet.builder().walletId(5L).userId(7L).build()
+        ));
+        when(transactionRepository.sumExpensesForBudget(
+                List.of(5L), 11L,
+                LocalDate.of(2026, 1, 1).atStartOfDay(),
+                LocalDate.of(2026, 1, 31).atTime(LocalTime.MAX)
+        )).thenReturn(new BigDecimal("850000"));
+        when(transactionRepository.sumExpensesForBudget(
+                List.of(5L), 12L,
+                LocalDate.of(2026, 2, 1).atStartOfDay(),
+                LocalDate.of(2026, 2, 28).atTime(LocalTime.MAX)
+        )).thenReturn(new BigDecimal("100000"));
+
+        List<BudgetUsageResponse> result = budgetService.getBudgetAlerts(7L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getBudgetId()).isEqualTo(21L);
+        assertThat(result.get(0).getWarningStatus()).isEqualTo("NEAR_LIMIT");
+    }
+
     @Test
     void updateBudgetStatus_stopsOwnedBudgetWithoutDeletingIt() {
         Budget budget = Budget.builder()

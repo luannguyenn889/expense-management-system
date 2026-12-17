@@ -22,4 +22,7 @@ public class BudgetUsageResponse {
     private LocalDate startDate;
     private LocalDate endDate;
     private Boolean isActive;
+    private String warningStatus;
+    private String warningMessage;
+    private BigDecimal warningThreshold;
 }

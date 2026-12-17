@@ -5,6 +5,7 @@ import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
 import com.expensemanagement.backend.DTO.request.WalletTransferRequest;
 import com.expensemanagement.backend.DTO.response.ApiResponse;
+import com.expensemanagement.backend.DTO.response.CategorySummaryDTO;
 import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
 import com.expensemanagement.backend.DTO.response.TransactionPageResponse;
 import com.expensemanagement.backend.DTO.response.TransactionResponse;
@@ -132,5 +133,27 @@ public class TransactionController {
                 toDate
         );
         return ResponseEntity.ok(ApiResponse.success(summary));
+    }
+
+    /**
+     * [CNTT46-72] Thống kê chi tiêu theo danh mục và kỳ tháng/quý/năm.
+     */
+    @GetMapping("/category-stats")
+    public ResponseEntity<ApiResponse<List<CategorySummaryDTO>>> getCategoryStats(
+            @RequestParam(required = false) Long walletId,
+            @RequestParam(defaultValue = "MONTH") String period,
+            @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Integer quarter
+    ) {
+        List<CategorySummaryDTO> stats = transactionQueryService.getCategoryExpenseStats(
+                SecurityUtils.getCurrentUserId(),
+                walletId,
+                period,
+                year,
+                month,
+                quarter
+        );
+        return ResponseEntity.ok(ApiResponse.success(stats));
     }
 }

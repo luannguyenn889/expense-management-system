@@ -272,20 +272,14 @@ class TransactionQueryServiceTest {
         Wallet wallet = Wallet.builder()
                 .walletId(10L).userId(userId).balance(new BigDecimal("500000"))
                 .isActive(true).build();
+        when(walletRepository.findByWalletIdAndUserId(10L, userId)).thenReturn(Optional.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), from, to)).thenReturn(List.of(
+                new Object[]{"INCOME", new BigDecimal("800000"), 1L},
+                new Object[]{"EXPENSE", new BigDecimal("300000"), 2L}
+        ));
+        when(transactionRepository.aggregateByCategoryAndType(List.of(10L), from, to)).thenReturn(List.of());
 
-        when(walletRepository.findByWalletIdAndUserId(10L, userId))
-                .thenReturn(Optional.of(wallet));
-        when(transactionRepository.aggregateTotalsByType(List.of(10L), from, to))
-                .thenReturn(List.of(
-                        new Object[]{"INCOME", new BigDecimal("800000"), 1L},
-                        new Object[]{"EXPENSE", new BigDecimal("300000"), 2L}
-                ));
-        when(transactionRepository.aggregateByCategoryAndType(List.of(10L), from, to))
-                .thenReturn(List.of());
-
-        FinancialSummaryDTO result = transactionQueryService.getFinancialSummary(
-                userId, 10L, from, to
-        );
+        FinancialSummaryDTO result = transactionQueryService.getFinancialSummary(userId, 10L, from, to);
 
         assertThat(result.getTotalIncome()).isEqualByComparingTo("800000");
         assertThat(result.getTotalExpense()).isEqualByComparingTo("300000");
@@ -297,12 +291,8 @@ class TransactionQueryServiceTest {
     @Test
     @DisplayName("CNTT46-71: Ví không thuộc user -> Không cho phép truy cập")
     void getFinancialSummary_whenWalletDoesNotBelongToUser_shouldThrowNotFound() {
-        when(walletRepository.findByWalletIdAndUserId(10L, 1L))
-                .thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> transactionQueryService.getFinancialSummary(
-                1L, 10L, null, null
-        ))
+        when(walletRepository.findByWalletIdAndUserId(10L, 1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> transactionQueryService.getFinancialSummary(1L, 10L, null, null))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("ví");
         verifyNoInteractions(transactionRepository);
@@ -314,20 +304,65 @@ class TransactionQueryServiceTest {
         Wallet wallet = Wallet.builder()
                 .walletId(10L).userId(1L).balance(new BigDecimal("200000"))
                 .isActive(true).build();
-        when(walletRepository.findByWalletIdAndUserId(10L, 1L))
-                .thenReturn(Optional.of(wallet));
-        when(transactionRepository.aggregateTotalsByType(List.of(10L), null, null))
-                .thenReturn(List.of());
-        when(transactionRepository.aggregateByCategoryAndType(List.of(10L), null, null))
-                .thenReturn(List.of());
+        when(walletRepository.findByWalletIdAndUserId(10L, 1L)).thenReturn(Optional.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), null, null)).thenReturn(List.of());
+        when(transactionRepository.aggregateByCategoryAndType(List.of(10L), null, null)).thenReturn(List.of());
 
-        FinancialSummaryDTO result = transactionQueryService.getFinancialSummary(
-                1L, 10L, null, null
-        );
+        FinancialSummaryDTO result = transactionQueryService.getFinancialSummary(1L, 10L, null, null);
 
         assertThat(result.getTotalIncome()).isEqualByComparingTo("0");
         assertThat(result.getTotalExpense()).isEqualByComparingTo("0");
         assertThat(result.getNetBalance()).isEqualByComparingTo("0");
         assertThat(result.getCategoryBreakdown()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("CNTT46-72: Thống kê chi theo tháng -> Tổng hợp và tính phần trăm danh mục")
+    void getCategoryExpenseStats_whenMonthPeriod_shouldAggregateExpenses() {
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(1L).balance(new BigDecimal("500000"))
+                .isActive(true).build();
+        LocalDateTime from = LocalDateTime.of(2026, 12, 1, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 12, 31, 23, 59, 59, 999999999);
+        when(walletRepository.findByUserId(1L)).thenReturn(List.of(wallet));
+        when(transactionRepository.aggregateByCategoryAndType(List.of(10L), from, to)).thenReturn(List.of(
+                new Object[]{2L, "EXPENSE", new BigDecimal("750000"), 3L},
+                new Object[]{3L, "EXPENSE", new BigDecimal("250000"), 1L}
+        ));
+        when(categoryRepository.findAllById(Set.of(2L, 3L))).thenReturn(List.of(
+                Category.builder().categoryId(2L).categoryName("Ăn uống").categoryType("EXPENSE").build(),
+                Category.builder().categoryId(3L).categoryName("Di chuyển").categoryType("EXPENSE").build()
+        ));
+
+        List<CategorySummaryDTO> result = transactionQueryService.getCategoryExpenseStats(
+                1L, null, "MONTH", 2026, 12, null
+        );
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getCategoryName()).isEqualTo("Ăn uống");
+        assertThat(result.get(0).getPercentage()).isEqualByComparingTo("75.00");
+        assertThat(result.get(1).getPercentage()).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    @DisplayName("CNTT46-72: Kỳ rỗng hoặc không có ví -> Trả danh sách rỗng")
+    void getCategoryExpenseStats_whenEmptyPeriod_shouldReturnEmptyList() {
+        when(walletRepository.findByUserId(1L)).thenReturn(List.of());
+        List<CategorySummaryDTO> result = transactionQueryService.getCategoryExpenseStats(
+                1L, null, "QUARTER", 2026, null, 4
+        );
+        assertThat(result).isEmpty();
+        verifyNoInteractions(transactionRepository);
+    }
+
+    @Test
+    @DisplayName("CNTT46-72: Ví không thuộc user -> Ném ResourceNotFoundException")
+    void getCategoryExpenseStats_whenWalletNotOwned_shouldThrowNotFound() {
+        when(walletRepository.findByWalletIdAndUserId(10L, 1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> transactionQueryService.getCategoryExpenseStats(
+                1L, 10L, "YEAR", 2026, null, null
+        ))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(transactionRepository);
     }
 }

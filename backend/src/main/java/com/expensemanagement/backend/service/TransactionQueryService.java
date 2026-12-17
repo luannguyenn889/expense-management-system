@@ -14,4 +14,13 @@ public interface TransactionQueryService {
     FinancialSummaryDTO getFinancialSummary(Long userId, LocalDateTime fromDate, LocalDateTime toDate);
 
     List<CategorySummaryDTO> getTopExpenseCategories(Long userId, LocalDateTime fromDate, LocalDateTime toDate, int limit);
+
+    List<CategorySummaryDTO> getCategoryExpenseStats(
+            Long userId,
+            Long walletId,
+            String period,
+            Integer year,
+            Integer month,
+            Integer quarter
+    );
 }

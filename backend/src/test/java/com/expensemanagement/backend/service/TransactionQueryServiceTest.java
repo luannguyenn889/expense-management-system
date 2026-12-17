@@ -5,6 +5,7 @@ import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
 import com.expensemanagement.backend.entity.Category;
 import com.expensemanagement.backend.entity.Wallet;
 import com.expensemanagement.backend.exception.UnauthorizedException;
+import com.expensemanagement.backend.exception.ResourceNotFoundException;
 import com.expensemanagement.backend.repository.CategoryRepository;
 import com.expensemanagement.backend.repository.TransactionRepository;
 import com.expensemanagement.backend.repository.WalletRepository;
@@ -19,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -259,5 +261,60 @@ class TransactionQueryServiceTest {
         // 3. Assert (Then)
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getCategoryName()).isEqualTo("Ăn uống");
+    }
+
+    @Test
+    @DisplayName("CNTT46-72: Thống kê chi theo tháng -> Tổng hợp và tính phần trăm danh mục")
+    void getCategoryExpenseStats_whenMonthPeriod_shouldAggregateExpenses() {
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(1L).balance(new BigDecimal("500000"))
+                .isActive(true).build();
+        LocalDateTime from = LocalDateTime.of(2026, 12, 1, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 12, 31, 23, 59, 59, 999999999);
+
+        when(walletRepository.findByUserId(1L)).thenReturn(List.of(wallet));
+        when(transactionRepository.aggregateByCategoryAndType(List.of(10L), from, to))
+                .thenReturn(List.of(
+                        new Object[]{2L, "EXPENSE", new BigDecimal("750000"), 3L},
+                        new Object[]{3L, "EXPENSE", new BigDecimal("250000"), 1L}
+                ));
+        when(categoryRepository.findAllById(Set.of(2L, 3L))).thenReturn(List.of(
+                Category.builder().categoryId(2L).categoryName("Ăn uống").categoryType("EXPENSE").build(),
+                Category.builder().categoryId(3L).categoryName("Di chuyển").categoryType("EXPENSE").build()
+        ));
+
+        List<CategorySummaryDTO> result = transactionQueryService.getCategoryExpenseStats(
+                1L, null, "MONTH", 2026, 12, null
+        );
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getCategoryName()).isEqualTo("Ăn uống");
+        assertThat(result.get(0).getPercentage()).isEqualByComparingTo("75.00");
+        assertThat(result.get(1).getPercentage()).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    @DisplayName("CNTT46-72: Kỳ rỗng hoặc không có ví -> Trả danh sách rỗng")
+    void getCategoryExpenseStats_whenEmptyPeriod_shouldReturnEmptyList() {
+        when(walletRepository.findByUserId(1L)).thenReturn(List.of());
+
+        List<CategorySummaryDTO> result = transactionQueryService.getCategoryExpenseStats(
+                1L, null, "QUARTER", 2026, null, 4
+        );
+
+        assertThat(result).isEmpty();
+        verifyNoInteractions(transactionRepository);
+    }
+
+    @Test
+    @DisplayName("CNTT46-72: Ví không thuộc user -> Ném ResourceNotFoundException")
+    void getCategoryExpenseStats_whenWalletNotOwned_shouldThrowNotFound() {
+        when(walletRepository.findByWalletIdAndUserId(10L, 1L))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> transactionQueryService.getCategoryExpenseStats(
+                1L, 10L, "YEAR", 2026, null, null
+        ))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

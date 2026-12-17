@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.request.BudgetCreateRequest;
+import com.expensemanagement.backend.DTO.request.BudgetUpdateRequest;
 import com.expensemanagement.backend.DTO.response.BudgetResponse;
 import com.expensemanagement.backend.entity.Budget;
 import com.expensemanagement.backend.entity.Category;
@@ -91,6 +92,69 @@ public class BudgetService {
         return mapToResponse(budgetRepository.save(budget));
     }
 
+    @Transactional
+    public BudgetResponse updateBudget(Long userId, Long budgetId, BudgetUpdateRequest request) {
+        if (userId == null) {
+            throw new UnauthorizedException("Vui lòng đăng nhập để cập nhật ngân sách");
+        }
+        if (budgetId == null) {
+            throw new IllegalArgumentException("ID ngân sách không hợp lệ");
+        }
+        if (request == null) {
+            throw new IllegalArgumentException("Thông tin cập nhật ngân sách không hợp lệ");
+        }
+        if (request.getCategoryId() == null) {
+            throw new IllegalArgumentException("Danh mục không được để trống");
+        }
+        if (request.getBudgetAmount() == null) {
+            throw new IllegalArgumentException("Hạn mức ngân sách không được để trống");
+        }
+        if (request.getStartDate() == null) {
+            throw new IllegalArgumentException("Ngày bắt đầu không được để trống");
+        }
+        if (request.getEndDate() == null) {
+            throw new IllegalArgumentException("Ngày kết thúc không được để trống");
+        }
+        if (request.getBudgetAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Hạn mức ngân sách phải lớn hơn 0");
+        }
+        if (request.getBudgetAmount().compareTo(MAX_BUDGET_AMOUNT) > 0) {
+            throw new IllegalArgumentException("Hạn mức ngân sách không được vượt quá 9.999.999.999.999 đ");
+        }
+        if (request.getEndDate().isBefore(request.getStartDate())) {
+            throw new IllegalArgumentException("Ngày kết thúc phải bằng hoặc sau ngày bắt đầu");
+        }
+
+        Budget budget = budgetRepository.findByBudgetIdAndUserId(budgetId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ngân sách hoặc bạn không có quyền truy cập"));
+
+        Category category = categoryRepository.findByCategoryIdAndIsActiveTrue(request.getCategoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Danh mục không tồn tại hoặc đã ngừng sử dụng"));
+
+        if (!Objects.equals(category.getUserId(), userId) && category.getUserId() != null) {
+            throw new ForbiddenException("Bạn không có quyền sử dụng danh mục này");
+        }
+        if (!"EXPENSE".equalsIgnoreCase(category.getCategoryType())) {
+            throw new IllegalArgumentException("Ngân sách chỉ được thiết lập cho danh mục chi tiêu");
+        }
+
+        if (budgetRepository.existsOverlappingBudgetExcludingId(
+                userId,
+                request.getCategoryId(),
+                budgetId,
+                request.getStartDate(),
+                request.getEndDate()
+        )) {
+            throw new DuplicateResourceException("Ngân sách cho danh mục này đã tồn tại trong khoảng thời gian trùng");
+        }
+
+        budget.setCategoryId(request.getCategoryId());
+        budget.setBudgetAmount(request.getBudgetAmount());
+        budget.setStartDate(request.getStartDate());
+        budget.setEndDate(request.getEndDate());
+
+        return mapToResponse(budgetRepository.save(budget));
+    }
     private BudgetResponse mapToResponse(Budget budget) {
         return BudgetResponse.builder()
                 .budgetId(budget.getBudgetId())

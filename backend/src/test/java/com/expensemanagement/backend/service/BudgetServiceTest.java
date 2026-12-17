@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.request.BudgetCreateRequest;
+import com.expensemanagement.backend.DTO.request.BudgetUpdateRequest;
 import com.expensemanagement.backend.DTO.response.BudgetResponse;
 import com.expensemanagement.backend.entity.Budget;
 import com.expensemanagement.backend.entity.Category;
@@ -122,6 +123,89 @@ class BudgetServiceTest {
         )).thenReturn(true);
 
         assertThatThrownBy(() -> budgetService.createBudget(7L, validRequest()))
+                .isInstanceOf(DuplicateResourceException.class);
+        verify(budgetRepository, never()).save(any(Budget.class));
+    }
+
+    @Test
+    void updateBudget_updatesOwnedBudgetAndExcludesItFromOverlapCheck() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L)
+                .budgetAmount(new BigDecimal("2000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .build();
+        Category category = Category.builder()
+                .categoryId(11L).userId(7L).categoryType("EXPENSE").isActive(true).build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(11L)).thenReturn(Optional.of(category));
+        when(budgetRepository.existsOverlappingBudgetExcludingId(
+                7L, 11L, 21L, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28)
+        )).thenReturn(false);
+
+        BudgetResponse result = budgetService.updateBudget(7L, 21L, BudgetUpdateRequest.builder()
+                .categoryId(11L)
+                .budgetAmount(new BigDecimal("3500000"))
+                .startDate(LocalDate.of(2026, 2, 1))
+                .endDate(LocalDate.of(2026, 2, 28))
+                .build());
+
+        assertThat(budget.getBudgetAmount()).isEqualByComparingTo("3500000");
+        assertThat(budget.getStartDate()).isEqualTo(LocalDate.of(2026, 2, 1));
+        assertThat(result.getBudgetId()).isEqualTo(21L);
+        verify(budgetRepository).save(budget);
+    }
+
+    @Test
+    void updateBudget_rejectsBudgetOwnedByAnotherUser() {
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetService.updateBudget(7L, 21L, BudgetUpdateRequest.builder()
+                .categoryId(11L)
+                .budgetAmount(new BigDecimal("3000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .build()))
+                .isInstanceOf(com.expensemanagement.backend.exception.ResourceNotFoundException.class);
+        verify(categoryRepository, never()).findByCategoryIdAndIsActiveTrue(anyLong());
+        verify(budgetRepository, never()).save(any(Budget.class));
+    }
+
+    @Test
+    void updateBudget_rejectsAnotherUsersCategory() {
+        Budget budget = Budget.builder().budgetId(21L).userId(7L).categoryId(11L).build();
+        Category category = Category.builder()
+                .categoryId(12L).userId(8L).categoryType("EXPENSE").isActive(true).build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(12L)).thenReturn(Optional.of(category));
+
+        assertThatThrownBy(() -> budgetService.updateBudget(7L, 21L, BudgetUpdateRequest.builder()
+                .categoryId(12L)
+                .budgetAmount(new BigDecimal("3000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .build()))
+                .isInstanceOf(ForbiddenException.class);
+        verify(budgetRepository, never()).save(any(Budget.class));
+    }
+
+    @Test
+    void updateBudget_rejectsOverlappingPeriodWithExistingBudget() {
+        Budget budget = Budget.builder().budgetId(21L).userId(7L).categoryId(11L).build();
+        Category category = Category.builder()
+                .categoryId(11L).userId(7L).categoryType("EXPENSE").isActive(true).build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(11L)).thenReturn(Optional.of(category));
+        when(budgetRepository.existsOverlappingBudgetExcludingId(
+                7L, 11L, 21L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)
+        )).thenReturn(true);
+
+        assertThatThrownBy(() -> budgetService.updateBudget(7L, 21L, BudgetUpdateRequest.builder()
+                .categoryId(11L)
+                .budgetAmount(new BigDecimal("3000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .build()))
                 .isInstanceOf(DuplicateResourceException.class);
         verify(budgetRepository, never()).save(any(Budget.class));
     }

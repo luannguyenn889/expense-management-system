@@ -3,12 +3,16 @@ package com.expensemanagement.backend.service;
 import com.expensemanagement.backend.DTO.request.BudgetCreateRequest;
 import com.expensemanagement.backend.DTO.request.BudgetUpdateRequest;
 import com.expensemanagement.backend.DTO.response.BudgetResponse;
+import com.expensemanagement.backend.DTO.response.BudgetUsageResponse;
 import com.expensemanagement.backend.entity.Budget;
 import com.expensemanagement.backend.entity.Category;
 import com.expensemanagement.backend.exception.DuplicateResourceException;
 import com.expensemanagement.backend.exception.ForbiddenException;
 import com.expensemanagement.backend.repository.BudgetRepository;
 import com.expensemanagement.backend.repository.CategoryRepository;
+import com.expensemanagement.backend.repository.TransactionRepository;
+import com.expensemanagement.backend.repository.WalletRepository;
+import com.expensemanagement.backend.entity.Wallet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +23,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,6 +40,12 @@ class BudgetServiceTest {
 
     @Mock
     private CategoryRepository categoryRepository;
+
+    @Mock
+    private TransactionRepository transactionRepository;
+
+    @Mock
+    private WalletRepository walletRepository;
 
     @InjectMocks
     private BudgetService budgetService;
@@ -208,6 +220,54 @@ class BudgetServiceTest {
                 .build()))
                 .isInstanceOf(DuplicateResourceException.class);
         verify(budgetRepository, never()).save(any(Budget.class));
+    }
+
+    @Test
+    void getBudgetUsage_calculatesActualRemainingAndPercentage() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L)
+                .budgetAmount(new BigDecimal("1000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .isActive(true)
+                .build();
+        Wallet wallet = Wallet.builder().walletId(5L).userId(7L).build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(walletRepository.findByUserId(7L)).thenReturn(List.of(wallet));
+        when(transactionRepository.sumExpensesForBudget(
+                List.of(5L),
+                11L,
+                LocalDate.of(2026, 1, 1).atStartOfDay(),
+                LocalDate.of(2026, 1, 31).atTime(LocalTime.MAX)
+        )).thenReturn(new BigDecimal("250000"));
+
+        BudgetUsageResponse result = budgetService.getBudgetUsage(7L, 21L);
+
+        assertThat(result.getActualExpense()).isEqualByComparingTo("250000");
+        assertThat(result.getRemainingAmount()).isEqualByComparingTo("750000");
+        assertThat(result.getUsagePercentage()).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    void getBudgetUsage_returnsZeroWhenUserHasNoWallet() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L)
+                .budgetAmount(new BigDecimal("1000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .isActive(true)
+                .build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(walletRepository.findByUserId(7L)).thenReturn(List.of());
+
+        BudgetUsageResponse result = budgetService.getBudgetUsage(7L, 21L);
+
+        assertThat(result.getActualExpense()).isEqualByComparingTo("0");
+        assertThat(result.getRemainingAmount()).isEqualByComparingTo("1000000");
+        assertThat(result.getUsagePercentage()).isEqualByComparingTo("0");
+        verify(transactionRepository, never()).sumExpensesForBudget(
+                anyList(), anyLong(), any(), any()
+        );
     }
     @Test
     void updateBudgetStatus_stopsOwnedBudgetWithoutDeletingIt() {

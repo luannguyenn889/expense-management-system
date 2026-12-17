@@ -3,6 +3,7 @@ package com.expensemanagement.backend.service;
 import com.expensemanagement.backend.DTO.request.BudgetCreateRequest;
 import com.expensemanagement.backend.DTO.request.BudgetUpdateRequest;
 import com.expensemanagement.backend.DTO.response.BudgetResponse;
+import com.expensemanagement.backend.DTO.response.BudgetUsageResponse;
 import com.expensemanagement.backend.entity.Budget;
 import com.expensemanagement.backend.entity.Category;
 import com.expensemanagement.backend.exception.DuplicateResourceException;
@@ -11,11 +12,17 @@ import com.expensemanagement.backend.exception.ResourceNotFoundException;
 import com.expensemanagement.backend.exception.UnauthorizedException;
 import com.expensemanagement.backend.repository.BudgetRepository;
 import com.expensemanagement.backend.repository.CategoryRepository;
+import com.expensemanagement.backend.repository.TransactionRepository;
+import com.expensemanagement.backend.repository.WalletRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 
 @Service
@@ -25,10 +32,19 @@ public class BudgetService {
 
     private final BudgetRepository budgetRepository;
     private final CategoryRepository categoryRepository;
+    private final TransactionRepository transactionRepository;
+    private final WalletRepository walletRepository;
 
-    public BudgetService(BudgetRepository budgetRepository, CategoryRepository categoryRepository) {
+    public BudgetService(
+            BudgetRepository budgetRepository,
+            CategoryRepository categoryRepository,
+            TransactionRepository transactionRepository,
+            WalletRepository walletRepository
+    ) {
         this.budgetRepository = budgetRepository;
         this.categoryRepository = categoryRepository;
+        this.transactionRepository = transactionRepository;
+        this.walletRepository = walletRepository;
     }
 
     @Transactional
@@ -188,6 +204,71 @@ public class BudgetService {
                 ));
         budgetRepository.delete(budget);
     }
+
+    @Transactional(readOnly = true)
+    public List<BudgetUsageResponse> getBudgetUsage(Long userId) {
+        if (userId == null) {
+            throw new UnauthorizedException("Vui lòng đăng nhập để xem mức sử dụng ngân sách");
+        }
+        return budgetRepository.findByUserIdOrderByStartDateDesc(userId).stream()
+                .map(budget -> calculateUsage(userId, budget))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BudgetUsageResponse getBudgetUsage(Long userId, Long budgetId) {
+        if (userId == null) {
+            throw new UnauthorizedException("Vui lòng đăng nhập để xem mức sử dụng ngân sách");
+        }
+        if (budgetId == null) {
+            throw new IllegalArgumentException("ID ngân sách không hợp lệ");
+        }
+        Budget budget = budgetRepository.findByBudgetIdAndUserId(budgetId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy ngân sách hoặc bạn không có quyền truy cập"
+                ));
+        return calculateUsage(userId, budget);
+    }
+
+    private BudgetUsageResponse calculateUsage(Long userId, Budget budget) {
+        List<Long> walletIds = walletRepository.findByUserId(userId).stream()
+                .map(wallet -> wallet.getWalletId())
+                .toList();
+
+        BigDecimal actualExpense = BigDecimal.ZERO;
+        if (!walletIds.isEmpty()) {
+            LocalDateTime fromDate = budget.getStartDate().atStartOfDay();
+            LocalDateTime toDate = budget.getEndDate().atTime(LocalTime.MAX);
+            BigDecimal result = transactionRepository.sumExpensesForBudget(
+                    walletIds,
+                    budget.getCategoryId(),
+                    fromDate,
+                    toDate
+            );
+            if (result != null) {
+                actualExpense = result;
+            }
+        }
+
+        BigDecimal remainingAmount = budget.getBudgetAmount().subtract(actualExpense);
+        BigDecimal usagePercentage = budget.getBudgetAmount().compareTo(BigDecimal.ZERO) > 0
+                ? actualExpense.multiply(new BigDecimal("100"))
+                        .divide(budget.getBudgetAmount(), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(2);
+
+        return BudgetUsageResponse.builder()
+                .budgetId(budget.getBudgetId())
+                .categoryId(budget.getCategoryId())
+                .budgetAmount(budget.getBudgetAmount())
+                .actualExpense(actualExpense.setScale(2, RoundingMode.HALF_UP))
+                .remainingAmount(remainingAmount.setScale(2, RoundingMode.HALF_UP))
+                .usagePercentage(usagePercentage)
+                .startDate(budget.getStartDate())
+                .endDate(budget.getEndDate())
+                .isActive(budget.getIsActive())
+                .build();
+    }
+
     private BudgetResponse mapToResponse(Budget budget) {
         return BudgetResponse.builder()
                 .budgetId(budget.getBudgetId())

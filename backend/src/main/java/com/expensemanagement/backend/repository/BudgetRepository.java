@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -14,6 +15,7 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
 
     Optional<Budget> findByBudgetIdAndUserId(Long budgetId, Long userId);
     Optional<Budget> findByBudgetIdAndUserIdAndIsActiveTrue(Long budgetId, Long userId);
+    List<Budget> findByUserIdOrderByStartDateDesc(Long userId);
     @Query("""
             SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
             FROM Budget b

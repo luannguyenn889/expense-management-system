@@ -120,11 +120,17 @@ public class TransactionController {
      */
     @GetMapping("/summary")
     public ResponseEntity<ApiResponse<FinancialSummaryDTO>> getFinancialSummary(
+            @RequestParam(required = false) Long walletId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime toDate
     ) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
-        FinancialSummaryDTO summary = transactionQueryService.getFinancialSummary(currentUserId, fromDate, toDate);
+        FinancialSummaryDTO summary = transactionQueryService.getFinancialSummary(
+                currentUserId,
+                walletId,
+                fromDate,
+                toDate
+        );
         return ResponseEntity.ok(ApiResponse.success(summary));
     }
 }

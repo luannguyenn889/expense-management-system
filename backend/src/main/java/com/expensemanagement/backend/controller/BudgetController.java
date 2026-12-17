@@ -86,4 +86,12 @@ public class BudgetController {
         );
         return ResponseEntity.ok(ApiResponse.success(usage));
     }
+
+    @GetMapping("/alerts")
+    public ResponseEntity<ApiResponse<List<BudgetUsageResponse>>> getBudgetAlerts() {
+        List<BudgetUsageResponse> alerts = budgetService.getBudgetAlerts(
+                SecurityUtils.getCurrentUserId()
+        );
+        return ResponseEntity.ok(ApiResponse.success(alerts));
+    }
 }

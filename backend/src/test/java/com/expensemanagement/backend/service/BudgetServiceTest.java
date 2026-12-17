@@ -209,6 +209,47 @@ class BudgetServiceTest {
                 .isInstanceOf(DuplicateResourceException.class);
         verify(budgetRepository, never()).save(any(Budget.class));
     }
+    @Test
+    void updateBudgetStatus_stopsOwnedBudgetWithoutDeletingIt() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L).isActive(true).build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+
+        BudgetResponse result = budgetService.updateBudgetStatus(7L, 21L, false);
+
+        assertThat(budget.getIsActive()).isFalse();
+        assertThat(result.getIsActive()).isFalse();
+        verify(budgetRepository).save(budget);
+    }
+
+    @Test
+    void updateBudgetStatus_rejectsBudgetOwnedByAnotherUser() {
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetService.updateBudgetStatus(7L, 21L, false))
+                .isInstanceOf(com.expensemanagement.backend.exception.ResourceNotFoundException.class);
+        verify(budgetRepository, never()).save(any(Budget.class));
+    }
+
+    @Test
+    void deleteBudget_deletesOwnedBudgetWithoutRemovingTransactions() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L).isActive(true).build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+
+        budgetService.deleteBudget(7L, 21L);
+
+        verify(budgetRepository).delete(budget);
+    }
+
+    @Test
+    void deleteBudget_rejectsBudgetOwnedByAnotherUser() {
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetService.deleteBudget(7L, 21L))
+                .isInstanceOf(com.expensemanagement.backend.exception.ResourceNotFoundException.class);
+        verify(budgetRepository, never()).delete(any(Budget.class));
+    }
     private BudgetCreateRequest validRequest() {
         return BudgetCreateRequest.builder()
                 .categoryId(11L)

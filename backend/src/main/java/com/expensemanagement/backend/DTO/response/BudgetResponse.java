@@ -21,6 +21,7 @@ public class BudgetResponse {
     private BigDecimal budgetAmount;
     private LocalDate startDate;
     private LocalDate endDate;
+    private Boolean isActive;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -87,6 +87,7 @@ public class BudgetService {
                 .budgetAmount(request.getBudgetAmount())
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
+                .isActive(true)
                 .build();
 
         return mapToResponse(budgetRepository.save(budget));
@@ -155,6 +156,38 @@ public class BudgetService {
 
         return mapToResponse(budgetRepository.save(budget));
     }
+    @Transactional
+    public BudgetResponse updateBudgetStatus(Long userId, Long budgetId, boolean isActive) {
+        if (userId == null) {
+            throw new UnauthorizedException("Vui lòng đăng nhập để cập nhật trạng thái ngân sách");
+        }
+        if (budgetId == null) {
+            throw new IllegalArgumentException("ID ngân sách không hợp lệ");
+        }
+
+        Budget budget = budgetRepository.findByBudgetIdAndUserId(budgetId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy ngân sách hoặc bạn không có quyền truy cập"
+                ));
+        budget.setIsActive(isActive);
+        return mapToResponse(budgetRepository.save(budget));
+    }
+
+    @Transactional
+    public void deleteBudget(Long userId, Long budgetId) {
+        if (userId == null) {
+            throw new UnauthorizedException("Vui lòng đăng nhập để xóa ngân sách");
+        }
+        if (budgetId == null) {
+            throw new IllegalArgumentException("ID ngân sách không hợp lệ");
+        }
+
+        Budget budget = budgetRepository.findByBudgetIdAndUserId(budgetId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy ngân sách hoặc bạn không có quyền truy cập"
+                ));
+        budgetRepository.delete(budget);
+    }
     private BudgetResponse mapToResponse(Budget budget) {
         return BudgetResponse.builder()
                 .budgetId(budget.getBudgetId())
@@ -163,6 +196,7 @@ public class BudgetService {
                 .budgetAmount(budget.getBudgetAmount())
                 .startDate(budget.getStartDate())
                 .endDate(budget.getEndDate())
+                .isActive(budget.getIsActive())
                 .createdAt(budget.getCreatedAt())
                 .updatedAt(budget.getUpdatedAt())
                 .build();

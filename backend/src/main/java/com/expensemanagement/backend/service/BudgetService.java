@@ -1,0 +1,106 @@
+package com.expensemanagement.backend.service;
+
+import com.expensemanagement.backend.DTO.request.BudgetCreateRequest;
+import com.expensemanagement.backend.DTO.response.BudgetResponse;
+import com.expensemanagement.backend.entity.Budget;
+import com.expensemanagement.backend.entity.Category;
+import com.expensemanagement.backend.exception.DuplicateResourceException;
+import com.expensemanagement.backend.exception.ForbiddenException;
+import com.expensemanagement.backend.exception.ResourceNotFoundException;
+import com.expensemanagement.backend.exception.UnauthorizedException;
+import com.expensemanagement.backend.repository.BudgetRepository;
+import com.expensemanagement.backend.repository.CategoryRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Objects;
+
+@Service
+public class BudgetService {
+
+    private static final BigDecimal MAX_BUDGET_AMOUNT = new BigDecimal("9999999999999.99");
+
+    private final BudgetRepository budgetRepository;
+    private final CategoryRepository categoryRepository;
+
+    public BudgetService(BudgetRepository budgetRepository, CategoryRepository categoryRepository) {
+        this.budgetRepository = budgetRepository;
+        this.categoryRepository = categoryRepository;
+    }
+
+    @Transactional
+    public BudgetResponse createBudget(Long userId, BudgetCreateRequest request) {
+        if (userId == null) {
+            throw new UnauthorizedException("Vui lòng đăng nhập để tạo ngân sách");
+        }
+        if (request == null) {
+            throw new IllegalArgumentException("Thông tin ngân sách không hợp lệ");
+        }
+        if (request.getCategoryId() == null) {
+            throw new IllegalArgumentException("Danh mục không được để trống");
+        }
+        if (request.getBudgetAmount() == null) {
+            throw new IllegalArgumentException("Hạn mức ngân sách không được để trống");
+        }
+        if (request.getStartDate() == null) {
+            throw new IllegalArgumentException("Ngày bắt đầu không được để trống");
+        }
+        if (request.getEndDate() == null) {
+            throw new IllegalArgumentException("Ngày kết thúc không được để trống");
+        }
+
+        if (request.getBudgetAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Hạn mức ngân sách phải lớn hơn 0");
+        }
+        if (request.getBudgetAmount().compareTo(MAX_BUDGET_AMOUNT) > 0) {
+            throw new IllegalArgumentException("Hạn mức ngân sách không được vượt quá 9.999.999.999.999 đ");
+        }
+        if (request.getEndDate().isBefore(request.getStartDate())) {
+            throw new IllegalArgumentException("Ngày kết thúc phải bằng hoặc sau ngày bắt đầu");
+        }
+
+        Category category = categoryRepository.findByCategoryIdAndIsActiveTrue(request.getCategoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Danh mục không tồn tại hoặc đã ngừng sử dụng"));
+
+        if (!Objects.equals(category.getUserId(), userId) && category.getUserId() != null) {
+            throw new ForbiddenException("Bạn không có quyền sử dụng danh mục này");
+        }
+        if (!"EXPENSE".equalsIgnoreCase(category.getCategoryType())) {
+            throw new IllegalArgumentException("Ngân sách chỉ được thiết lập cho danh mục chi tiêu");
+        }
+
+        if (budgetRepository.existsOverlappingBudget(
+                userId,
+                request.getCategoryId(),
+                request.getStartDate(),
+                request.getEndDate()
+        )) {
+            throw new DuplicateResourceException("Ngân sách cho danh mục này đã tồn tại trong khoảng thời gian trùng");
+        }
+
+        Budget budget = Budget.builder()
+                .userId(userId)
+                .categoryId(request.getCategoryId())
+                .budgetAmount(request.getBudgetAmount())
+                .startDate(request.getStartDate())
+                .endDate(request.getEndDate())
+                .build();
+
+        return mapToResponse(budgetRepository.save(budget));
+    }
+
+    private BudgetResponse mapToResponse(Budget budget) {
+        return BudgetResponse.builder()
+                .budgetId(budget.getBudgetId())
+                .userId(budget.getUserId())
+                .categoryId(budget.getCategoryId())
+                .budgetAmount(budget.getBudgetAmount())
+                .startDate(budget.getStartDate())
+                .endDate(budget.getEndDate())
+                .createdAt(budget.getCreatedAt())
+                .updatedAt(budget.getUpdatedAt())
+                .build();
+    }
+}

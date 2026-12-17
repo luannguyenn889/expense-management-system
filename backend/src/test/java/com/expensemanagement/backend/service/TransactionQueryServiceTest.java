@@ -5,6 +5,7 @@ import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
 import com.expensemanagement.backend.entity.Category;
 import com.expensemanagement.backend.entity.Wallet;
 import com.expensemanagement.backend.exception.UnauthorizedException;
+import com.expensemanagement.backend.exception.ResourceNotFoundException;
 import com.expensemanagement.backend.repository.CategoryRepository;
 import com.expensemanagement.backend.repository.TransactionRepository;
 import com.expensemanagement.backend.repository.WalletRepository;
@@ -19,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -259,5 +261,73 @@ class TransactionQueryServiceTest {
         // 3. Assert (Then)
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getCategoryName()).isEqualTo("Ăn uống");
+    }
+
+    @Test
+    @DisplayName("CNTT46-71: Lọc tổng quan theo ví thuộc user -> Chỉ tổng hợp ví được chọn")
+    void getFinancialSummary_whenWalletIdBelongsToUser_shouldAggregateSelectedWallet() {
+        Long userId = 1L;
+        LocalDateTime from = LocalDateTime.of(2026, 12, 1, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 12, 31, 23, 59);
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(userId).balance(new BigDecimal("500000"))
+                .isActive(true).build();
+
+        when(walletRepository.findByWalletIdAndUserId(10L, userId))
+                .thenReturn(Optional.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), from, to))
+                .thenReturn(List.of(
+                        new Object[]{"INCOME", new BigDecimal("800000"), 1L},
+                        new Object[]{"EXPENSE", new BigDecimal("300000"), 2L}
+                ));
+        when(transactionRepository.aggregateByCategoryAndType(List.of(10L), from, to))
+                .thenReturn(List.of());
+
+        FinancialSummaryDTO result = transactionQueryService.getFinancialSummary(
+                userId, 10L, from, to
+        );
+
+        assertThat(result.getTotalIncome()).isEqualByComparingTo("800000");
+        assertThat(result.getTotalExpense()).isEqualByComparingTo("300000");
+        assertThat(result.getNetBalance()).isEqualByComparingTo("500000");
+        assertThat(result.getTotalWalletBalance()).isEqualByComparingTo("500000");
+        assertThat(result.getTransactionCount()).isEqualTo(3L);
+    }
+
+    @Test
+    @DisplayName("CNTT46-71: Ví không thuộc user -> Không cho phép truy cập")
+    void getFinancialSummary_whenWalletDoesNotBelongToUser_shouldThrowNotFound() {
+        when(walletRepository.findByWalletIdAndUserId(10L, 1L))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> transactionQueryService.getFinancialSummary(
+                1L, 10L, null, null
+        ))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("ví");
+        verifyNoInteractions(transactionRepository);
+    }
+
+    @Test
+    @DisplayName("CNTT46-71: Ví có filter nhưng không có giao dịch -> Trả về tổng bằng 0")
+    void getFinancialSummary_whenSelectedWalletHasNoTransactions_shouldReturnZeros() {
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(1L).balance(new BigDecimal("200000"))
+                .isActive(true).build();
+        when(walletRepository.findByWalletIdAndUserId(10L, 1L))
+                .thenReturn(Optional.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), null, null))
+                .thenReturn(List.of());
+        when(transactionRepository.aggregateByCategoryAndType(List.of(10L), null, null))
+                .thenReturn(List.of());
+
+        FinancialSummaryDTO result = transactionQueryService.getFinancialSummary(
+                1L, 10L, null, null
+        );
+
+        assertThat(result.getTotalIncome()).isEqualByComparingTo("0");
+        assertThat(result.getTotalExpense()).isEqualByComparingTo("0");
+        assertThat(result.getNetBalance()).isEqualByComparingTo("0");
+        assertThat(result.getCategoryBreakdown()).isEmpty();
     }
 }

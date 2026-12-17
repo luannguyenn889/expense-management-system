@@ -5,6 +5,7 @@ import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
 import com.expensemanagement.backend.entity.Category;
 import com.expensemanagement.backend.entity.Wallet;
 import com.expensemanagement.backend.exception.UnauthorizedException;
+import com.expensemanagement.backend.exception.ResourceNotFoundException;
 import com.expensemanagement.backend.repository.CategoryRepository;
 import com.expensemanagement.backend.repository.TransactionRepository;
 import com.expensemanagement.backend.repository.WalletRepository;
@@ -41,6 +42,17 @@ public class TransactionQueryServiceImpl implements TransactionQueryService {
     @Override
     @Transactional(readOnly = true)
     public FinancialSummaryDTO getFinancialSummary(Long userId, LocalDateTime fromDate, LocalDateTime toDate) {
+        return getFinancialSummary(userId, null, fromDate, toDate);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public FinancialSummaryDTO getFinancialSummary(
+            Long userId,
+            Long walletId,
+            LocalDateTime fromDate,
+            LocalDateTime toDate
+    ) {
         if (userId == null) {
             throw new UnauthorizedException("Vui lòng đăng nhập để xem thống kê tài chính");
         }
@@ -48,7 +60,16 @@ public class TransactionQueryServiceImpl implements TransactionQueryService {
             throw new IllegalArgumentException("Thời gian bắt đầu không được sau thời gian kết thúc");
         }
 
-        List<Wallet> userWallets = walletRepository.findByUserId(userId);
+        List<Wallet> userWallets;
+        if (walletId != null) {
+            Wallet ownedWallet = walletRepository.findByWalletIdAndUserId(walletId, userId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Không tìm thấy ví hoặc ví không thuộc tài khoản hiện tại"
+                    ));
+            userWallets = List.of(ownedWallet);
+        } else {
+            userWallets = walletRepository.findByUserId(userId);
+        }
         BigDecimal totalWalletBalance = userWallets.stream()
                 .filter(w -> Boolean.TRUE.equals(w.getIsActive()))
                 .map(w -> w.getBalance() != null ? w.getBalance() : BigDecimal.ZERO)

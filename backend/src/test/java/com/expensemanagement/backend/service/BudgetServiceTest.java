@@ -1,0 +1,137 @@
+package com.expensemanagement.backend.service;
+
+import com.expensemanagement.backend.DTO.request.BudgetCreateRequest;
+import com.expensemanagement.backend.DTO.response.BudgetResponse;
+import com.expensemanagement.backend.entity.Budget;
+import com.expensemanagement.backend.entity.Category;
+import com.expensemanagement.backend.exception.DuplicateResourceException;
+import com.expensemanagement.backend.exception.ForbiddenException;
+import com.expensemanagement.backend.repository.BudgetRepository;
+import com.expensemanagement.backend.repository.CategoryRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class BudgetServiceTest {
+
+    @Mock
+    private BudgetRepository budgetRepository;
+
+    @Mock
+    private CategoryRepository categoryRepository;
+
+    @InjectMocks
+    private BudgetService budgetService;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(budgetRepository.save(any(Budget.class))).thenAnswer(invocation -> {
+            Budget budget = invocation.getArgument(0);
+            if (budget.getBudgetId() == null) {
+                budget.setBudgetId(21L);
+            }
+            return budget;
+        });
+    }
+
+    @Test
+    void createBudget_createsBudgetForOwnedExpenseCategory() {
+        Category category = Category.builder()
+                .categoryId(11L).userId(7L).categoryType("EXPENSE").isActive(true).build();
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(11L)).thenReturn(Optional.of(category));
+        when(budgetRepository.existsOverlappingBudget(
+                7L, 11L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)
+        )).thenReturn(false);
+
+        BudgetResponse result = budgetService.createBudget(7L, validRequest());
+
+        ArgumentCaptor<Budget> captor = ArgumentCaptor.forClass(Budget.class);
+        verify(budgetRepository).save(captor.capture());
+        assertThat(captor.getValue().getUserId()).isEqualTo(7L);
+        assertThat(captor.getValue().getCategoryId()).isEqualTo(11L);
+        assertThat(captor.getValue().getBudgetAmount()).isEqualByComparingTo("3000000");
+        assertThat(result.getBudgetId()).isEqualTo(21L);
+    }
+
+    @Test
+    void createBudget_acceptsSharedExpenseCategory() {
+        Category category = Category.builder()
+                .categoryId(11L).categoryType("EXPENSE").isActive(true).build();
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(11L)).thenReturn(Optional.of(category));
+
+        BudgetResponse result = budgetService.createBudget(7L, validRequest());
+
+        assertThat(result.getUserId()).isEqualTo(7L);
+        verify(budgetRepository).save(any(Budget.class));
+    }
+
+    @Test
+    void createBudget_rejectsAnotherUsersCategory() {
+        Category category = Category.builder()
+                .categoryId(11L).userId(8L).categoryType("EXPENSE").isActive(true).build();
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(11L)).thenReturn(Optional.of(category));
+
+        assertThatThrownBy(() -> budgetService.createBudget(7L, validRequest()))
+                .isInstanceOf(ForbiddenException.class);
+        verify(budgetRepository, never()).save(any(Budget.class));
+    }
+
+    @Test
+    void createBudget_rejectsIncomeCategory() {
+        Category category = Category.builder()
+                .categoryId(11L).userId(7L).categoryType("INCOME").isActive(true).build();
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(11L)).thenReturn(Optional.of(category));
+
+        assertThatThrownBy(() -> budgetService.createBudget(7L, validRequest()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("chi tiêu");
+    }
+
+    @Test
+    void createBudget_rejectsInvalidPeriod() {
+        BudgetCreateRequest invalidPeriod = validRequest();
+        invalidPeriod.setStartDate(LocalDate.of(2026, 2, 1));
+        invalidPeriod.setEndDate(LocalDate.of(2026, 1, 1));
+
+        assertThatThrownBy(() -> budgetService.createBudget(7L, invalidPeriod))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Ngày kết thúc");
+    }
+
+    @Test
+    void createBudget_rejectsOverlappingPeriod() {
+        Category category = Category.builder()
+                .categoryId(11L).userId(7L).categoryType("EXPENSE").isActive(true).build();
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(11L)).thenReturn(Optional.of(category));
+        when(budgetRepository.existsOverlappingBudget(
+                7L, 11L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)
+        )).thenReturn(true);
+
+        assertThatThrownBy(() -> budgetService.createBudget(7L, validRequest()))
+                .isInstanceOf(DuplicateResourceException.class);
+        verify(budgetRepository, never()).save(any(Budget.class));
+    }
+
+    private BudgetCreateRequest validRequest() {
+        return BudgetCreateRequest.builder()
+                .categoryId(11L)
+                .budgetAmount(new BigDecimal("3000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .build();
+    }
+}

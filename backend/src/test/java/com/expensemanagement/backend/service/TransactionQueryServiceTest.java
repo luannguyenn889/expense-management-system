@@ -2,6 +2,7 @@ package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.response.CategorySummaryDTO;
 import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
+import com.expensemanagement.backend.DTO.response.IncomeExpenseComparisonDTO;
 import com.expensemanagement.backend.entity.Category;
 import com.expensemanagement.backend.entity.Wallet;
 import com.expensemanagement.backend.exception.UnauthorizedException;
@@ -360,6 +361,81 @@ class TransactionQueryServiceTest {
     void getCategoryExpenseStats_whenWalletNotOwned_shouldThrowNotFound() {
         when(walletRepository.findByWalletIdAndUserId(10L, 1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> transactionQueryService.getCategoryExpenseStats(
+                1L, 10L, "YEAR", 2026, null, null
+        ))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(transactionRepository);
+    }
+
+    @Test
+    @DisplayName("CNTT46-73: So sánh tháng hiện tại với kỳ trước -> Tính chênh lệch và phần trăm")
+    void getIncomeExpenseComparison_whenPreviousPeriodHasData_shouldCalculateChanges() {
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(1L).balance(new BigDecimal("500000"))
+                .isActive(true).build();
+        LocalDateTime currentFrom = LocalDateTime.of(2026, 12, 1, 0, 0);
+        LocalDateTime currentTo = LocalDateTime.of(2026, 12, 31, 23, 59, 59, 999999999);
+        LocalDateTime previousFrom = LocalDateTime.of(2026, 11, 1, 0, 0);
+        LocalDateTime previousTo = LocalDateTime.of(2026, 11, 30, 23, 59, 59, 999999999);
+
+        when(walletRepository.findByUserId(1L)).thenReturn(List.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), currentFrom, currentTo))
+                .thenReturn(List.of(
+                        new Object[]{"INCOME", new BigDecimal("1200000"), 2L},
+                        new Object[]{"EXPENSE", new BigDecimal("700000"), 4L}
+                ));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), previousFrom, previousTo))
+                .thenReturn(List.of(
+                        new Object[]{"INCOME", new BigDecimal("1000000"), 2L},
+                        new Object[]{"EXPENSE", new BigDecimal("500000"), 3L}
+                ));
+
+        IncomeExpenseComparisonDTO result = transactionQueryService.getIncomeExpenseComparison(
+                1L, null, "MONTH", 2026, 12, null
+        );
+
+        assertThat(result.getCurrentNet()).isEqualByComparingTo("500000");
+        assertThat(result.getPreviousNet()).isEqualByComparingTo("500000");
+        assertThat(result.getIncomeDifference()).isEqualByComparingTo("200000");
+        assertThat(result.getExpenseDifference()).isEqualByComparingTo("200000");
+        assertThat(result.getIncomeChangePercentage()).isEqualByComparingTo("20.00");
+        assertThat(result.getExpenseChangePercentage()).isEqualByComparingTo("40.00");
+        assertThat(result.getNetChangePercentage()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    @DisplayName("CNTT46-73: Kỳ trước bằng 0 -> Không chia cho 0 và phần trăm trả về 0")
+    void getIncomeExpenseComparison_whenPreviousPeriodIsZero_shouldAvoidDivisionByZero() {
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(1L).balance(new BigDecimal("500000"))
+                .isActive(true).build();
+        LocalDateTime currentFrom = LocalDateTime.of(2026, 12, 1, 0, 0);
+        LocalDateTime currentTo = LocalDateTime.of(2026, 12, 31, 23, 59, 59, 999999999);
+        LocalDateTime previousFrom = LocalDateTime.of(2026, 11, 1, 0, 0);
+        LocalDateTime previousTo = LocalDateTime.of(2026, 11, 30, 23, 59, 59, 999999999);
+
+        when(walletRepository.findByUserId(1L)).thenReturn(List.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), currentFrom, currentTo))
+                .thenReturn(List.<Object[]>of(new Object[]{"INCOME", new BigDecimal("300000"), 1L}));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), previousFrom, previousTo))
+                .thenReturn(List.<Object[]>of());
+
+        IncomeExpenseComparisonDTO result = transactionQueryService.getIncomeExpenseComparison(
+                1L, null, "MONTH", 2026, 12, null
+        );
+
+        assertThat(result.getCurrentIncome()).isEqualByComparingTo("300000");
+        assertThat(result.getPreviousIncome()).isEqualByComparingTo("0");
+        assertThat(result.getIncomeChangePercentage()).isEqualByComparingTo("0");
+        assertThat(result.getExpenseChangePercentage()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    @DisplayName("CNTT46-73: Ví không thuộc user -> Không cho phép truy cập so sánh")
+    void getIncomeExpenseComparison_whenWalletNotOwned_shouldThrowNotFound() {
+        when(walletRepository.findByWalletIdAndUserId(10L, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> transactionQueryService.getIncomeExpenseComparison(
                 1L, 10L, "YEAR", 2026, null, null
         ))
                 .isInstanceOf(ResourceNotFoundException.class);

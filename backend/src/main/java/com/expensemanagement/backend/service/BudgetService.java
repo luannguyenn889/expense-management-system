@@ -156,7 +156,6 @@ public class BudgetService {
 
         return mapToResponse(budgetRepository.save(budget));
     }
-
     @Transactional
     public BudgetResponse updateBudgetStatus(Long userId, Long budgetId, boolean isActive) {
         if (userId == null) {
@@ -189,7 +188,6 @@ public class BudgetService {
                 ));
         budgetRepository.delete(budget);
     }
-
     private BudgetResponse mapToResponse(Budget budget) {
         return BudgetResponse.builder()
                 .budgetId(budget.getBudgetId())

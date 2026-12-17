@@ -37,7 +37,6 @@ public class BudgetController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.created("Tạo ngân sách thành công", budget));
     }
-
     @PutMapping("/{budgetId}")
     public ResponseEntity<ApiResponse<BudgetResponse>> updateBudget(
             @PathVariable Long budgetId,
@@ -50,7 +49,6 @@ public class BudgetController {
         );
         return ResponseEntity.ok(ApiResponse.success(budget));
     }
-
     @PatchMapping("/{budgetId}")
     public ResponseEntity<ApiResponse<BudgetResponse>> updateBudgetStatus(
             @PathVariable Long budgetId,

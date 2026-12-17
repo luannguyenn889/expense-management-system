@@ -13,9 +13,7 @@ import java.util.Optional;
 public interface BudgetRepository extends JpaRepository<Budget, Long> {
 
     Optional<Budget> findByBudgetIdAndUserId(Long budgetId, Long userId);
-
     Optional<Budget> findByBudgetIdAndUserIdAndIsActiveTrue(Long budgetId, Long userId);
-
     @Query("""
             SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
             FROM Budget b
@@ -31,7 +29,6 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
-
     @Query("""
             SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
             FROM Budget b

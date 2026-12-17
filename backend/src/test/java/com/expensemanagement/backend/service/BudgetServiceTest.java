@@ -209,7 +209,6 @@ class BudgetServiceTest {
                 .isInstanceOf(DuplicateResourceException.class);
         verify(budgetRepository, never()).save(any(Budget.class));
     }
-
     @Test
     void updateBudgetStatus_stopsOwnedBudgetWithoutDeletingIt() {
         Budget budget = Budget.builder()
@@ -251,7 +250,6 @@ class BudgetServiceTest {
                 .isInstanceOf(com.expensemanagement.backend.exception.ResourceNotFoundException.class);
         verify(budgetRepository, never()).delete(any(Budget.class));
     }
-
     private BudgetCreateRequest validRequest() {
         return BudgetCreateRequest.builder()
                 .categoryId(11L)

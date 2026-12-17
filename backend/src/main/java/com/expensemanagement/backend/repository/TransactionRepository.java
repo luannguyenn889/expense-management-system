@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -43,6 +44,22 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
             """)
     List<Object[]> aggregateByCategoryAndType(
             @Param("walletIds") List<Long> walletIds,
+            @Param("fromDate") LocalDateTime fromDate,
+            @Param("toDate") LocalDateTime toDate
+    );
+
+    @Query("""
+            SELECT COALESCE(SUM(t.amount), 0)
+            FROM Transaction t
+            WHERE t.categoryId = :categoryId
+              AND t.transactionType = 'EXPENSE'
+              AND t.walletId IN :walletIds
+              AND t.transactionDate >= :fromDate
+              AND t.transactionDate <= :toDate
+            """)
+    BigDecimal sumExpensesForBudget(
+            @Param("walletIds") List<Long> walletIds,
+            @Param("categoryId") Long categoryId,
             @Param("fromDate") LocalDateTime fromDate,
             @Param("toDate") LocalDateTime toDate
     );

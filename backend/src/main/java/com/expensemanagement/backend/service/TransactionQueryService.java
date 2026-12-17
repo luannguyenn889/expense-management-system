@@ -2,6 +2,7 @@ package com.expensemanagement.backend.service;
 
 import com.expensemanagement.backend.DTO.response.CategorySummaryDTO;
 import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
+import com.expensemanagement.backend.DTO.response.IncomeExpenseComparisonDTO;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,6 +24,15 @@ public interface TransactionQueryService {
     List<CategorySummaryDTO> getTopExpenseCategories(Long userId, LocalDateTime fromDate, LocalDateTime toDate, int limit);
 
     List<CategorySummaryDTO> getCategoryExpenseStats(
+            Long userId,
+            Long walletId,
+            String period,
+            Integer year,
+            Integer month,
+            Integer quarter
+    );
+
+    IncomeExpenseComparisonDTO getIncomeExpenseComparison(
             Long userId,
             Long walletId,
             String period,

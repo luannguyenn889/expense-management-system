@@ -2,6 +2,7 @@ package com.expensemanagement.backend.service.impl;
 
 import com.expensemanagement.backend.DTO.response.CategorySummaryDTO;
 import com.expensemanagement.backend.DTO.response.FinancialSummaryDTO;
+import com.expensemanagement.backend.DTO.response.IncomeExpenseComparisonDTO;
 import com.expensemanagement.backend.entity.Category;
 import com.expensemanagement.backend.entity.Wallet;
 import com.expensemanagement.backend.exception.ResourceNotFoundException;
@@ -274,6 +275,170 @@ public class TransactionQueryServiceImpl implements TransactionQueryService {
                 })
                 .sorted(Comparator.comparing(CategorySummaryDTO::getTotalAmount).reversed())
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public IncomeExpenseComparisonDTO getIncomeExpenseComparison(
+            Long userId,
+            Long walletId,
+            String period,
+            Integer year,
+            Integer month,
+            Integer quarter
+    ) {
+        if (userId == null) {
+            throw new UnauthorizedException("Vui lòng đăng nhập để xem so sánh thu chi");
+        }
+
+        List<Wallet> userWallets;
+        if (walletId != null) {
+            Wallet ownedWallet = walletRepository.findByWalletIdAndUserId(walletId, userId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Không tìm thấy ví hoặc ví không thuộc tài khoản hiện tại"
+                    ));
+            userWallets = List.of(ownedWallet);
+        } else {
+            userWallets = walletRepository.findByUserId(userId);
+        }
+
+        LocalDateTime[] ranges = resolveComparisonRanges(period, year, month, quarter);
+        LocalDateTime currentFrom = ranges[0];
+        LocalDateTime currentTo = ranges[1];
+        LocalDateTime previousFrom = ranges[2];
+        LocalDateTime previousTo = ranges[3];
+
+        BigDecimal currentIncome = BigDecimal.ZERO;
+        BigDecimal currentExpense = BigDecimal.ZERO;
+        BigDecimal previousIncome = BigDecimal.ZERO;
+        BigDecimal previousExpense = BigDecimal.ZERO;
+
+        if (!userWallets.isEmpty()) {
+            List<Long> walletIds = userWallets.stream().map(Wallet::getWalletId).toList();
+            BigDecimal[] currentTotals = aggregateIncomeExpense(walletIds, currentFrom, currentTo);
+            BigDecimal[] previousTotals = aggregateIncomeExpense(walletIds, previousFrom, previousTo);
+            currentIncome = currentTotals[0];
+            currentExpense = currentTotals[1];
+            previousIncome = previousTotals[0];
+            previousExpense = previousTotals[1];
+        }
+
+        BigDecimal currentNet = currentIncome.subtract(currentExpense);
+        BigDecimal previousNet = previousIncome.subtract(previousExpense);
+        BigDecimal incomeDifference = currentIncome.subtract(previousIncome);
+        BigDecimal expenseDifference = currentExpense.subtract(previousExpense);
+        BigDecimal netDifference = currentNet.subtract(previousNet);
+
+        return IncomeExpenseComparisonDTO.builder()
+                .userId(userId)
+                .walletId(walletId)
+                .currentFromDate(currentFrom)
+                .currentToDate(currentTo)
+                .previousFromDate(previousFrom)
+                .previousToDate(previousTo)
+                .currentIncome(currentIncome.setScale(2, RoundingMode.HALF_UP))
+                .currentExpense(currentExpense.setScale(2, RoundingMode.HALF_UP))
+                .currentNet(currentNet.setScale(2, RoundingMode.HALF_UP))
+                .previousIncome(previousIncome.setScale(2, RoundingMode.HALF_UP))
+                .previousExpense(previousExpense.setScale(2, RoundingMode.HALF_UP))
+                .previousNet(previousNet.setScale(2, RoundingMode.HALF_UP))
+                .incomeDifference(incomeDifference.setScale(2, RoundingMode.HALF_UP))
+                .expenseDifference(expenseDifference.setScale(2, RoundingMode.HALF_UP))
+                .netDifference(netDifference.setScale(2, RoundingMode.HALF_UP))
+                .incomeChangePercentage(calculateChangePercentage(incomeDifference, previousIncome))
+                .expenseChangePercentage(calculateChangePercentage(expenseDifference, previousExpense))
+                .netChangePercentage(calculateChangePercentage(netDifference, previousNet))
+                .build();
+    }
+
+    private BigDecimal[] aggregateIncomeExpense(
+            List<Long> walletIds,
+            LocalDateTime fromDate,
+            LocalDateTime toDate
+    ) {
+        BigDecimal income = BigDecimal.ZERO;
+        BigDecimal expense = BigDecimal.ZERO;
+        for (Object[] row : transactionRepository.aggregateTotalsByType(walletIds, fromDate, toDate)) {
+            String type = row[0] != null ? row[0].toString() : "";
+            BigDecimal amount = toBigDecimal(row[1]);
+            if (TransactionService.TYPE_INCOME.equalsIgnoreCase(type)) {
+                income = income.add(amount);
+            } else if (TransactionService.TYPE_EXPENSE.equalsIgnoreCase(type)) {
+                expense = expense.add(amount);
+            }
+        }
+        return new BigDecimal[]{income, expense};
+    }
+
+    private BigDecimal calculateChangePercentage(BigDecimal difference, BigDecimal previousValue) {
+        if (previousValue.compareTo(BigDecimal.ZERO) == 0) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        return difference.multiply(ONE_HUNDRED)
+                .divide(previousValue, 2, RoundingMode.HALF_UP);
+    }
+
+    private LocalDateTime[] resolveComparisonRanges(
+            String period,
+            Integer year,
+            Integer month,
+            Integer quarter
+    ) {
+        String normalizedPeriod = period == null ? "MONTH" : period.trim().toUpperCase(Locale.ROOT);
+        int resolvedYear = year != null ? year : Year.now().getValue();
+        if (resolvedYear < 1) {
+            throw new IllegalArgumentException("Năm không hợp lệ");
+        }
+
+        if ("MONTH".equals(normalizedPeriod)) {
+            int resolvedMonth = month != null ? month : java.time.LocalDate.now().getMonthValue();
+            if (resolvedMonth < 1 || resolvedMonth > 12) {
+                throw new IllegalArgumentException("Tháng phải nằm trong khoảng từ 1 đến 12");
+            }
+            YearMonth currentMonth = YearMonth.of(resolvedYear, resolvedMonth);
+            YearMonth previousMonth = currentMonth.minusMonths(1);
+            return new LocalDateTime[]{
+                    currentMonth.atDay(1).atStartOfDay(),
+                    currentMonth.atEndOfMonth().atTime(java.time.LocalTime.MAX),
+                    previousMonth.atDay(1).atStartOfDay(),
+                    previousMonth.atEndOfMonth().atTime(java.time.LocalTime.MAX)
+            };
+        }
+        if ("QUARTER".equals(normalizedPeriod)) {
+            int resolvedQuarter = quarter != null ? quarter : ((java.time.LocalDate.now().getMonthValue() - 1) / 3) + 1;
+            if (resolvedQuarter < 1 || resolvedQuarter > 4) {
+                throw new IllegalArgumentException("Quý phải nằm trong khoảng từ 1 đến 4");
+            }
+            int currentFirstMonth = (resolvedQuarter - 1) * 3 + 1;
+            YearMonth currentFrom = YearMonth.of(resolvedYear, currentFirstMonth);
+            YearMonth currentTo = YearMonth.of(resolvedYear, currentFirstMonth + 2);
+            LocalDateTime previousTo;
+            LocalDateTime previousFrom;
+            if (resolvedQuarter == 1) {
+                previousFrom = YearMonth.of(resolvedYear - 1, 10).atDay(1).atStartOfDay();
+                previousTo = YearMonth.of(resolvedYear - 1, 12).atEndOfMonth().atTime(java.time.LocalTime.MAX);
+            } else {
+                int previousQuarter = resolvedQuarter - 1;
+                int previousFirstMonth = (previousQuarter - 1) * 3 + 1;
+                previousFrom = YearMonth.of(resolvedYear, previousFirstMonth).atDay(1).atStartOfDay();
+                previousTo = YearMonth.of(resolvedYear, previousFirstMonth + 2).atEndOfMonth().atTime(java.time.LocalTime.MAX);
+            }
+            return new LocalDateTime[]{
+                    currentFrom.atDay(1).atStartOfDay(),
+                    currentTo.atEndOfMonth().atTime(java.time.LocalTime.MAX),
+                    previousFrom,
+                    previousTo
+            };
+        }
+        if ("YEAR".equals(normalizedPeriod)) {
+            return new LocalDateTime[]{
+                    java.time.LocalDate.of(resolvedYear, 1, 1).atStartOfDay(),
+                    java.time.LocalDate.of(resolvedYear, 12, 31).atTime(java.time.LocalTime.MAX),
+                    java.time.LocalDate.of(resolvedYear - 1, 1, 1).atStartOfDay(),
+                    java.time.LocalDate.of(resolvedYear - 1, 12, 31).atTime(java.time.LocalTime.MAX)
+            };
+        }
+        throw new IllegalArgumentException("Kỳ thống kê chỉ chấp nhận MONTH, QUARTER hoặc YEAR");
     }
 
     private LocalDateTime[] resolvePeriodRange(

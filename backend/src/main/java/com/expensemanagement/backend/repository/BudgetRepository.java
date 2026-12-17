@@ -14,11 +14,14 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
 
     Optional<Budget> findByBudgetIdAndUserId(Long budgetId, Long userId);
 
+    Optional<Budget> findByBudgetIdAndUserIdAndIsActiveTrue(Long budgetId, Long userId);
+
     @Query("""
             SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
             FROM Budget b
             WHERE b.userId = :userId
               AND b.categoryId = :categoryId
+              AND b.isActive = true
               AND b.startDate <= :endDate
               AND b.endDate >= :startDate
             """)
@@ -35,6 +38,7 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
             WHERE b.userId = :userId
               AND b.categoryId = :categoryId
               AND b.budgetId <> :budgetId
+              AND b.isActive = true
               AND b.startDate <= :endDate
               AND b.endDate >= :startDate
             """)

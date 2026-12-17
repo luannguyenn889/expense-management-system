@@ -1,6 +1,7 @@
 package com.expensemanagement.backend.controller;
 
 import com.expensemanagement.backend.DTO.request.BudgetCreateRequest;
+import com.expensemanagement.backend.DTO.request.BudgetStatusUpdateRequest;
 import com.expensemanagement.backend.DTO.request.BudgetUpdateRequest;
 import com.expensemanagement.backend.DTO.response.ApiResponse;
 import com.expensemanagement.backend.DTO.response.BudgetResponse;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 
 @RestController
 @RequestMapping("/api/v1/budgets")
@@ -46,5 +49,24 @@ public class BudgetController {
                 request
         );
         return ResponseEntity.ok(ApiResponse.success(budget));
+    }
+
+    @PatchMapping("/{budgetId}")
+    public ResponseEntity<ApiResponse<BudgetResponse>> updateBudgetStatus(
+            @PathVariable Long budgetId,
+            @Valid @RequestBody BudgetStatusUpdateRequest request
+    ) {
+        BudgetResponse budget = budgetService.updateBudgetStatus(
+                SecurityUtils.getCurrentUserId(),
+                budgetId,
+                request.getIsActive()
+        );
+        return ResponseEntity.ok(ApiResponse.success(budget));
+    }
+
+    @DeleteMapping("/{budgetId}")
+    public ResponseEntity<Void> deleteBudget(@PathVariable Long budgetId) {
+        budgetService.deleteBudget(SecurityUtils.getCurrentUserId(), budgetId);
+        return ResponseEntity.noContent().build();
     }
 }

@@ -23,8 +23,12 @@
       aria-controls="wealthwise-ai-drawer"
       (click)="onToggle()"
     >
-      <span class="material-symbols-outlined ai-fab-icon" aria-hidden="true">
-        {{ isOpen() ? 'close' : 'forum' }}
+      <span class="ai-fab-mascot" aria-hidden="true">
+        @if (isOpen()) {
+          <span class="material-symbols-outlined ai-fab-icon">close</span>
+        } @else {
+          <app-ai-mascot size="sm" mood="happy" />
+        }
       </span>
       <span class="ai-fab-label">{{ isOpen() ? 'Thu gọn trợ lý' : 'Hỏi trợ lý AI' }}</span>
       @if (!isOpen() && messageCount() > 0) {

@@ -87,6 +87,12 @@
   background: #0f172a;
 }
 
+.ai-fab-mascot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .ai-fab-icon {
   font-size: 20px;
 }

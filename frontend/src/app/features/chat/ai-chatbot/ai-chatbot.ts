@@ -27,6 +27,7 @@ import {
 import { ChatSessionService } from '../../../core/services/chat-session.service';
 import { ChatService } from '../../../core/services/chat.service';
 import { getErrorMessage } from '../../../core/utils/error-message.util';
+import { AiMascot } from '../../../shared/components/ai-mascot/ai-mascot';
 import { ChatMarkdownPipe } from '../../../shared/pipes/chat-markdown.pipe';
 import { CurrencyVndPipe } from '../../../shared/pipes/currency-vnd.pipe';
 
@@ -34,7 +35,7 @@ const MAX_MESSAGE_LENGTH = 1000;
 
 @Component({
   selector: 'app-ai-chatbot',
-  imports: [ReactiveFormsModule, RouterLink, ChatMarkdownPipe, CurrencyVndPipe],
+  imports: [ReactiveFormsModule, RouterLink, ChatMarkdownPipe, CurrencyVndPipe, AiMascot],
   templateUrl: './ai-chatbot.html',
   styleUrls: ['./ai-chatbot.css', './ai-chatbot-composer.css', './ai-chatbot-context.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

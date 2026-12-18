@@ -1,0 +1,94 @@
+<span
+  class="mascot-shell"
+  [class.mascot-sm]="size() === 'sm'"
+  [class.mascot-md]="size() === 'md'"
+  [class.mascot-lg]="size() === 'lg'"
+  [class.mascot-idle]="mood() === 'idle'"
+  [class.mascot-thinking]="mood() === 'thinking'"
+  [class.mascot-happy]="mood() === 'happy'"
+  aria-hidden="true"
+>
+  <svg
+    class="mascot-svg"
+    [attr.width]="pixelSize()"
+    [attr.height]="pixelSize()"
+    viewBox="0 0 64 64"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <defs>
+      <linearGradient [attr.id]="bodyGradId" x1="10" y1="12" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#2864E8" />
+        <stop offset="100%" stop-color="#6D28D9" />
+      </linearGradient>
+      <linearGradient [attr.id]="coinGradId" x1="25" y1="3" x2="39" y2="17" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FDE047" />
+        <stop offset="100%" stop-color="#F59E0B" />
+      </linearGradient>
+      <radialGradient [attr.id]="visorGlowId" cx="0.5" cy="0.35" r="0.65">
+        <stop offset="0%" stop-color="#FFFFFF" />
+        <stop offset="100%" stop-color="#EEF4FF" />
+      </radialGradient>
+    </defs>
+
+    <!-- Ăng-ten & đồng xu thông minh -->
+    <g class="mascot-antenna">
+      <line x1="32" y1="14" x2="32" y2="19" stroke="#C7D2FE" stroke-width="2.6" stroke-linecap="round" />
+      <circle cx="32" cy="10" r="6" [attr.fill]="'url(#' + coinGradId + ')'" stroke="#FEF08A" stroke-width="1.4" />
+      <path d="M32 7.2V12.8M30.2 9.2H33.8" stroke="#92400E" stroke-width="1.3" stroke-linecap="round" />
+    </g>
+
+    <!-- Tai phụ hai bên -->
+    <rect x="6.5" y="29" width="5.5" height="14" rx="2.75" fill="#4F46E5" />
+    <rect x="52" y="29" width="5.5" height="14" rx="2.75" fill="#6D28D9" />
+
+    <!-- Thân đầu robot bo tròn -->
+    <rect
+      x="11"
+      y="18"
+      width="42"
+      height="37"
+      rx="16"
+      [attr.fill]="'url(#' + bodyGradId + ')'"
+      stroke="rgba(255,255,255,0.45)"
+      stroke-width="1.5"
+    />
+
+    <!-- Kính mặt sáng -->
+    <rect
+      x="16.5"
+      y="24"
+      width="31"
+      height="22"
+      rx="10"
+      [attr.fill]="'url(#' + visorGlowId + ')'"
+    />
+
+    <!-- Biểu cảm đôi mắt & miệng -->
+    @if (mood() === 'happy') {
+      <path d="M22.5 34.5C23.5 31.8 26.8 31.8 27.8 34.5" stroke="#1D4ED8" stroke-width="2.6" stroke-linecap="round" />
+      <path d="M36.2 34.5C37.2 31.8 40.5 31.8 41.5 34.5" stroke="#1D4ED8" stroke-width="2.6" stroke-linecap="round" />
+      <path d="M28 39.5C29.8 41.8 34.2 41.8 36 39.5" stroke="#6D28D9" stroke-width="2.1" stroke-linecap="round" />
+      <circle cx="21" cy="37.5" r="1.8" fill="#F9A8D4" opacity="0.7" />
+      <circle cx="43" cy="37.5" r="1.8" fill="#F9A8D4" opacity="0.7" />
+    } @else if (mood() === 'thinking') {
+      <g class="mascot-thinking-dots">
+        <circle class="dot-1" cx="24" cy="35" r="2.3" fill="#2864E8" />
+        <circle class="dot-2" cx="32" cy="35" r="2.3" fill="#4F46E5" />
+        <circle class="dot-3" cx="40" cy="35" r="2.3" fill="#6D28D9" />
+      </g>
+      <path d="M29 40.5H35" stroke="#64748B" stroke-width="1.9" stroke-linecap="round" />
+    } @else {
+      <g class="mascot-eyes">
+        <rect x="22.5" y="31.5" width="5" height="6.2" rx="2.5" fill="#1E3A8A" />
+        <rect x="36.5" y="31.5" width="5" height="6.2" rx="2.5" fill="#1E3A8A" />
+        <circle cx="24.2" cy="33.2" r="1.2" fill="#38BDF8" />
+        <circle cx="38.2" cy="33.2" r="1.2" fill="#38BDF8" />
+      </g>
+      <path d="M28.5 40C30.2 41.7 33.8 41.7 35.5 40" stroke="#4F46E5" stroke-width="2" stroke-linecap="round" />
+    }
+
+    <!-- Ánh sáng trang trí góc dưới -->
+    <circle cx="46" cy="50" r="1.5" fill="#93C5FD" opacity="0.85" />
+  </svg>
+</span>

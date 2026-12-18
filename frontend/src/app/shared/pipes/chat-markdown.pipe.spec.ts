@@ -53,4 +53,22 @@ describe('ChatMarkdownPipe', () => {
     expect(html).toContain('<span class="md-money">12.500.000 VND</span>');
     expect(html).toContain('<span class="md-money">1.250.000₫</span>');
   });
+
+  it('should keep ordered list numbering intact and repair bold text split across a newline', () => {
+    const html = render(
+      '1. **Ă\nn sáng:** 200.000 đ (chiếm 66,67%)\n2. **Mua sắm gia dụng:** 100.000 đ (chiếm 33,33%)',
+    );
+
+    const olMatches = html.match(/<ol class="md-list md-list-ordered">/g) ?? [];
+    expect(olMatches.length).toBe(1);
+    expect(html).toContain('<strong>Ăn sáng:</strong>');
+    expect(html).toContain('<strong>Mua sắm gia dụng:</strong>');
+    expect(html).not.toContain('**');
+  });
+
+  it('should merge soft-wrapped continuation lines inside bullet list items', () => {
+    const html = render('- **Tổng chi:**\n300.000 đ trong kỳ');
+
+    expect(html).toContain('<ul class="md-list"><li><strong>Tổng chi:</strong> <span class="md-money">300.000 đ</span> trong kỳ</li></ul>');
+  });
 });

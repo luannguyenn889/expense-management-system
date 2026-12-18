@@ -22,15 +22,16 @@ export class ChatMarkdownPipe implements PipeTransform {
     const blocks: string[] = [];
 
     let listType: 'ul' | 'ol' | null = null;
-    let listItems: string[] = [];
+    let rawListItems: string[] = [];
 
     const flushList = () => {
-      if (listType && listItems.length > 0) {
+      if (listType && rawListItems.length > 0) {
         const cls = listType === 'ol' ? 'md-list md-list-ordered' : 'md-list';
-        blocks.push(`<${listType} class="${cls}">${listItems.join('')}</${listType}>`);
+        const rendered = rawListItems.map((item) => `<li>${this.formatInline(item)}</li>`).join('');
+        blocks.push(`<${listType} class="${cls}">${rendered}</${listType}>`);
       }
       listType = null;
-      listItems = [];
+      rawListItems = [];
     };
 
     for (const line of lines) {
@@ -47,13 +48,13 @@ export class ChatMarkdownPipe implements PipeTransform {
         continue;
       }
 
-      const bulletMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+      const bulletMatch = trimmed.match(/^[-*•+]\s+(.+)$/);
       if (bulletMatch) {
         if (listType !== 'ul') {
           flushList();
           listType = 'ul';
         }
-        listItems.push(`<li>${this.formatInline(bulletMatch[1])}</li>`);
+        rawListItems.push(bulletMatch[1]);
         continue;
       }
 
@@ -63,7 +64,13 @@ export class ChatMarkdownPipe implements PipeTransform {
           flushList();
           listType = 'ol';
         }
-        listItems.push(`<li>${this.formatInline(orderedMatch[1])}</li>`);
+        rawListItems.push(orderedMatch[1]);
+        continue;
+      }
+
+      if (listType && rawListItems.length > 0) {
+        const lastIdx = rawListItems.length - 1;
+        rawListItems[lastIdx] = this.appendContinuation(rawListItems[lastIdx], trimmed);
         continue;
       }
 
@@ -73,6 +80,14 @@ export class ChatMarkdownPipe implements PipeTransform {
 
     flushList();
     return blocks.join('');
+  }
+
+  private appendContinuation(previous: string, nextLine: string): string {
+    const boldMarkers = (previous.match(/\*\*/g) ?? []).length;
+    const hasUnclosedBold = boldMarkers % 2 === 1;
+    const startsMidWord = /^[a-zà-ỹ]/u.test(nextLine);
+    const separator = hasUnclosedBold && startsMidWord ? '' : ' ';
+    return `${previous}${separator}${nextLine}`;
   }
 
   private formatInline(text: string): string {

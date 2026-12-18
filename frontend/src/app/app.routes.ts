@@ -46,6 +46,13 @@ export const routes: Routes = [
           import('./features/chat/ai-chatbot/ai-chatbot').then((module) => module.AiChatbot),
       },
       {
+        path: 'reports',
+        loadComponent: () =>
+          import('./features/report/report-overview/report-overview').then(
+            (module) => module.ReportOverview,
+          ),
+      },
+      {
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile').then((module) => module.Profile),

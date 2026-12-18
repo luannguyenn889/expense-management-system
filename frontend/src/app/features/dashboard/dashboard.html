@@ -279,4 +279,13 @@
       }
     </section>
   </div>
+
+  <app-cashflow-chart
+    [points]="cashflowPoints()"
+    [comparison]="cashflowComparison()"
+    [isLoading]="isCashflowLoading()"
+    [errorMessage]="cashflowErrorMessage()"
+    [periodLabel]="'6 tháng gần nhất' + (selectedWallet() ? ' · ' + selectedWallet()?.walletName : '')"
+    (retry)="loadCashflowPreview()"
+  />
 </section>

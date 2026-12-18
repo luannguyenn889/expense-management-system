@@ -465,11 +465,17 @@
 }
 
 :host ::ng-deep .message-markdown .md-list {
-  padding-left: 18px;
+  padding-left: 20px;
+  list-style-position: outside;
 }
 
 :host ::ng-deep .message-markdown .md-list li {
-  margin-bottom: 4px;
+  margin-bottom: 5px;
+}
+
+:host ::ng-deep .message-markdown .md-list li::marker {
+  font-weight: 700;
+  color: #3d4d6b;
 }
 
 :host ::ng-deep .message-markdown .md-money {

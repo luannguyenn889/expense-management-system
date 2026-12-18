@@ -9,11 +9,15 @@
     </div>
 
     <div class="heading-actions">
+      <button type="button" class="primary-btn" (click)="openCreateModal()">
+        <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
+        Thêm giao dịch
+      </button>
       <a class="secondary-link" routerLink="/wallets">
         <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
         Chuyển tiền ví
       </a>
-      <button type="button" class="primary-btn" (click)="openDepositModal()">
+      <button type="button" class="secondary-btn" (click)="openDepositModal()">
         <span class="material-symbols-outlined" aria-hidden="true">add_card</span>
         Nạp tiền vào ví
       </button>
@@ -315,5 +319,14 @@
         </form>
       </section>
     </div>
+  }
+
+  @if (showCreateModal()) {
+    <app-transaction-create-modal
+      [wallets]="activeWallets()"
+      [categories]="categories()"
+      (created)="onTransactionCreated($event)"
+      (closed)="closeCreateModal()"
+    />
   }
 </section>

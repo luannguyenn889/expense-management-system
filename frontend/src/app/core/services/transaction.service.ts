@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api-response.model';
 import {
   Transaction,
+  TransactionCreateRequest,
   TransactionFilter,
   TransactionPageResponse,
   TransactionUpdateRequest,
@@ -40,6 +41,12 @@ export class TransactionService {
   getTransactionById(transactionId: number): Observable<Transaction> {
     return this.http
       .get<ApiResponse<Transaction>>(`${this.apiUrl}/transactions/${transactionId}`)
+      .pipe(map(unwrapApiResponse));
+  }
+
+  createTransaction(request: TransactionCreateRequest): Observable<Transaction> {
+    return this.http
+      .post<ApiResponse<Transaction>>(`${this.apiUrl}/transactions`, request)
       .pipe(map(unwrapApiResponse));
   }
 

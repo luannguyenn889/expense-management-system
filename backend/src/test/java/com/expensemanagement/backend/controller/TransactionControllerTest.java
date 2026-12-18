@@ -1,5 +1,6 @@
 package com.expensemanagement.backend.controller;
 
+import com.expensemanagement.backend.DTO.request.TransactionCreateRequest;
 import com.expensemanagement.backend.DTO.request.TransactionFilterRequest;
 import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
@@ -366,7 +367,7 @@ class TransactionControllerTest {
                 ))
                 .build();
 
-        when(transactionQueryService.getFinancialSummary(eq(userId), any(), any())).thenReturn(summary);
+        when(transactionQueryService.getFinancialSummary(eq(userId), any(), any(), any())).thenReturn(summary);
 
         // 2. Act & 3. Assert (When & Then)
         mockMvc.perform(get("/api/v1/transactions/summary")
@@ -416,6 +417,81 @@ class TransactionControllerTest {
     @DisplayName("GET /api/v1/transactions/summary thiếu JWT -> Trả về HTTP 403 Forbidden")
     void getFinancialSummary_withoutToken_shouldReturnForbidden() throws Exception {
         mockMvc.perform(get("/api/v1/transactions/summary"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] POST /api/v1/transactions hợp lệ kèm JWT -> Trả về HTTP 201 Created")
+    void createTransaction_withValidRequestAndToken_shouldReturn201Created() throws Exception {
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        TransactionCreateRequest request = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(3L)
+                .transactionType("EXPENSE")
+                .amount(new BigDecimal("45000.00"))
+                .note("Ăn sáng")
+                .build();
+
+        TransactionResponse mockResponse = TransactionResponse.builder()
+                .transactionId(201L)
+                .walletId(10L)
+                .walletName("Ví Tiền Mặt")
+                .categoryId(3L)
+                .categoryName("Ăn sáng")
+                .transactionType("EXPENSE")
+                .amount(new BigDecimal("45000.00"))
+                .note("Ăn sáng")
+                .build();
+
+        when(transactionService.createTransaction(eq(userId), any(TransactionCreateRequest.class)))
+                .thenReturn(mockResponse);
+
+        mockMvc.perform(post("/api/v1/transactions")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(201))
+                .andExpect(jsonPath("$.data.transactionId").value(201))
+                .andExpect(jsonPath("$.data.transactionType").value("EXPENSE"))
+                .andExpect(jsonPath("$.data.categoryName").value("Ăn sáng"))
+                .andExpect(jsonPath("$.data.amount").value(45000.00));
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] POST /api/v1/transactions sai loại hoặc thiếu danh mục -> Trả về HTTP 400 Bad Request")
+    void createTransaction_withInvalidPayload_shouldReturn400BadRequest() throws Exception {
+        Long userId = 1L;
+        String token = jwtTokenProvider.generateToken(userId);
+        TransactionCreateRequest invalidRequest = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(null)
+                .transactionType("TRANSFER")
+                .amount(new BigDecimal("45000.00"))
+                .build();
+
+        mockMvc.perform(post("/api/v1/transactions")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalidRequest)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] POST /api/v1/transactions thiếu JWT -> Trả về HTTP 403 Forbidden")
+    void createTransaction_withoutToken_shouldReturnForbidden() throws Exception {
+        TransactionCreateRequest request = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(3L)
+                .transactionType("EXPENSE")
+                .amount(new BigDecimal("45000.00"))
+                .build();
+
+        mockMvc.perform(post("/api/v1/transactions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
     }
 }

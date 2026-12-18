@@ -219,4 +219,67 @@ describe('TransactionService', () => {
 
     expect(caughtError?.message).toBe('Ví đã ngừng hoạt động');
   });
+
+  it('should post createTransaction request and unwrap response', () => {
+    const mockTx: Transaction = {
+      transactionId: 201,
+      walletId: 1,
+      walletName: 'Ví Tiền Mặt',
+      destinationWalletId: null,
+      destinationWalletName: null,
+      categoryId: 3,
+      categoryName: 'Ăn sáng',
+      transactionType: 'EXPENSE',
+      amount: 45000,
+      transactionDate: '2026-12-18T07:30:00',
+      note: 'Phở bò',
+    };
+
+    let result: Transaction | undefined;
+    transactionService
+      .createTransaction({
+        walletId: 1,
+        categoryId: 3,
+        transactionType: 'EXPENSE',
+        amount: 45000,
+        note: 'Phở bò',
+      })
+      .subscribe((data) => {
+        result = data;
+      });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/transactions`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      walletId: 1,
+      categoryId: 3,
+      transactionType: 'EXPENSE',
+      amount: 45000,
+      note: 'Phở bò',
+    });
+    req.flush({ code: 201, message: 'Created', data: mockTx });
+
+    expect(result).toEqual(mockTx);
+  });
+
+  it('should throw error when createTransaction returns null data', () => {
+    let caughtError: Error | undefined;
+    transactionService
+      .createTransaction({
+        walletId: 1,
+        categoryId: 3,
+        transactionType: 'EXPENSE',
+        amount: 9999999,
+      })
+      .subscribe({
+        error: (err: Error) => {
+          caughtError = err;
+        },
+      });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/transactions`);
+    req.flush({ code: 400, message: 'Số dư ví không đủ', data: null });
+
+    expect(caughtError?.message).toBe('Số dư ví không đủ');
+  });
 });

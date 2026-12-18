@@ -2,65 +2,174 @@
   <header class="dashboard-heading">
     <div>
       <p class="dashboard-eyebrow">TỔNG QUAN TÀI CHÍNH</p>
-      <h1>Xin chào, chào mừng trở lại <span aria-hidden="true">👋</span></h1>
+      <h1>Bảng điều khiển tài chính cá nhân</h1>
       <p class="dashboard-date">
         <span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>
         {{ today }}
       </p>
     </div>
-    <a class="dashboard-action" routerLink="/wallets">
-      <span class="material-symbols-outlined" aria-hidden="true">add</span>
-      Thêm ví mới
-    </a>
+
+    <div class="dashboard-actions">
+      <a class="dashboard-secondary-action" routerLink="/transactions">
+        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+        <span>Sổ giao dịch</span>
+      </a>
+      <a class="dashboard-action" routerLink="/wallets">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        <span>Thêm ví mới</span>
+      </a>
+    </div>
   </header>
+
+  <section class="dashboard-filter-bar" aria-label="Bộ lọc dữ liệu tổng quan">
+    <div class="period-tabs" role="group" aria-label="Chọn khoảng thời gian">
+      @for (option of periodOptions; track option.value) {
+        <button
+          type="button"
+          class="period-tab"
+          [class.active]="selectedPeriod() === option.value"
+          [attr.aria-pressed]="selectedPeriod() === option.value"
+          (click)="onSelectPeriod(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+
+    <label class="wallet-filter">
+      <span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
+      <span class="visually-hidden">Lọc theo ví</span>
+      <select
+        aria-label="Lọc theo ví"
+        [value]="selectedWalletId() ?? ''"
+        (change)="onWalletFilterChange($event)"
+      >
+        <option value="">Tất cả ví</option>
+        @for (wallet of wallets(); track wallet.walletId) {
+          <option [value]="wallet.walletId">{{ wallet.walletName }}</option>
+        }
+      </select>
+    </label>
+  </section>
+
+  @if (isCustomPeriod()) {
+    <form
+      class="custom-range-bar"
+      [formGroup]="customRangeForm"
+      (ngSubmit)="onApplyCustomRange()"
+      aria-label="Khoảng thời gian tùy chỉnh"
+    >
+      <label class="range-input-field">
+        <span>Từ ngày</span>
+        <input type="date" formControlName="fromDate" />
+      </label>
+      <label class="range-input-field">
+        <span>Đến ngày</span>
+        <input type="date" formControlName="toDate" />
+      </label>
+      <button type="submit" class="range-apply-btn">Áp dụng</button>
+      @if (customRangeError()) {
+        <p class="range-error-text" role="alert">{{ customRangeError() }}</p>
+      }
+    </form>
+  }
 
   @if (errorMessage()) {
     <div class="dashboard-error" role="alert">
-      <span>{{ errorMessage() }}</span>
-      <button type="button" (click)="loadWallets()">Thử lại</button>
+      <div class="error-copy">
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" (click)="onRetryAll()">Thử lại</button>
     </div>
   }
 
-  <section class="summary-grid" aria-label="Tóm tắt tài chính">
+  <section class="summary-grid" aria-label="Chỉ số tài chính tổng quan" [attr.aria-busy]="isLoading()">
+    <article class="summary-card income-card">
+      <div class="summary-topline">
+        <span>TỔNG THU NHẬP</span>
+        <span class="summary-icon green-icon material-symbols-outlined" aria-hidden="true">
+          trending_up
+        </span>
+      </div>
+      @if (isOverviewLoading()) {
+        <div class="summary-skeleton" aria-label="Đang tải tổng thu nhập"></div>
+      } @else {
+        <p class="summary-value kpi-income">{{ totalIncome() | currencyVnd }}</p>
+      }
+      <span class="summary-footnote">{{ activePeriodLabel() }}</span>
+    </article>
+
+    <article class="summary-card expense-card">
+      <div class="summary-topline">
+        <span>TỔNG CHI TIÊU</span>
+        <span class="summary-icon rose-icon material-symbols-outlined" aria-hidden="true">
+          trending_down
+        </span>
+      </div>
+      @if (isOverviewLoading()) {
+        <div class="summary-skeleton" aria-label="Đang tải tổng chi tiêu"></div>
+      } @else {
+        <p class="summary-value kpi-expense">{{ totalExpense() | currencyVnd }}</p>
+      }
+      <span class="summary-footnote">
+        @if (expenseRatio() !== null) {
+          Chiếm {{ expenseRatio() }}% tổng thu trong kỳ
+        } @else {
+          {{ transactionCount() }} giao dịch thu/chi
+        }
+      </span>
+    </article>
+
+    <article class="summary-card net-card">
+      <div class="summary-topline">
+        <span>SỐ DƯ RÒNG KỲ NÀY</span>
+        <span class="summary-icon violet-icon material-symbols-outlined" aria-hidden="true">
+          balance
+        </span>
+      </div>
+      @if (isOverviewLoading()) {
+        <div class="summary-skeleton" aria-label="Đang tải số dư ròng"></div>
+      } @else {
+        <p class="summary-value" [class.kpi-income]="netBalance() > 0" [class.kpi-expense]="netBalance() < 0">
+          {{ netBalance() | currencyVnd }}
+        </p>
+      }
+      <span class="summary-footnote">Chênh lệch Thu – Chi thực tế</span>
+    </article>
+
     <article class="summary-card balance-card">
       <div class="summary-topline">
-        <span>TỔNG SỐ DƯ KHẢ DỤNG</span>
+        <span>{{ selectedWallet() ? 'SỐ DƯ VÍ ĐANG CHỌN' : 'TỔNG SỐ DƯ VÍ' }}</span>
         <span class="summary-icon blue-icon material-symbols-outlined" aria-hidden="true">
           account_balance_wallet
         </span>
       </div>
       @if (isLoading()) {
-        <p class="summary-value skeleton-text" aria-label="Đang tải">Đang tải...</p>
+        <div class="summary-skeleton" aria-label="Đang tải tổng số dư ví"></div>
       } @else {
-        <p class="summary-value">{{ totalBalance() | currencyVnd }}</p>
+        <p class="summary-value">{{ totalWalletBalance() | currencyVnd }}</p>
       }
       <span class="summary-footnote">
-        {{ isLoading() ? 'Đang đồng bộ ví' : 'Tổng số dư từ các ví đang quản lý' }}
+        @if (selectedWallet(); as w) {
+          {{ w.walletName }}
+        } @else {
+          {{ activeWalletCount() }}/{{ wallets().length }} ví đang hoạt động
+        }
       </span>
     </article>
-
-    <article class="summary-card">
-      <div class="summary-topline">
-        <span>SỐ VÍ ĐANG QUẢN LÝ</span>
-        <span class="summary-icon green-icon material-symbols-outlined" aria-hidden="true">
-          savings
-        </span>
-      </div>
-      <p class="summary-value">{{ isLoading() ? '—' : wallets().length }}</p>
-      <span class="summary-footnote">Ví cá nhân của bạn</span>
-    </article>
-
-    <article class="summary-card">
-      <div class="summary-topline">
-        <span>VÍ ĐANG HOẠT ĐỘNG</span>
-        <span class="summary-icon violet-icon material-symbols-outlined" aria-hidden="true">
-          verified
-        </span>
-      </div>
-      <p class="summary-value">{{ isLoading() ? '—' : activeWalletCount() }}</p>
-      <span class="summary-footnote">Sẵn sàng sử dụng</span>
-    </article>
   </section>
+
+  @if (!isOverviewLoading() && !overviewErrorMessage() && transactionCount() === 0) {
+    <section class="period-empty-callout" role="status">
+      <span class="material-symbols-outlined" aria-hidden="true">insights</span>
+      <div>
+        <strong>Chưa có giao dịch thu/chi trong {{ activePeriodLabel().toLowerCase() }}</strong>
+        <p>Ghi nhận thu nhập hoặc chi tiêu để bảng tổng quan và phân tích hoạt động chính xác.</p>
+      </div>
+      <a class="callout-cta" routerLink="/transactions">Mở sổ giao dịch</a>
+    </section>
+  }
 
   <div class="dashboard-columns">
     <section class="dashboard-panel wallets-preview" aria-labelledby="dashboard-wallets-title">
@@ -75,9 +184,9 @@
         </a>
       </div>
 
-      @if (isLoading()) {
+      @if (isWalletsLoading()) {
         <div class="dashboard-empty" role="status">Đang tải danh sách ví...</div>
-      } @else if (errorMessage()) {
+      } @else if (walletsErrorMessage()) {
         <div class="dashboard-empty">Dữ liệu ví chưa thể hiển thị.</div>
       } @else if (wallets().length === 0) {
         <div class="dashboard-empty">
@@ -89,7 +198,7 @@
       } @else {
         <ul class="dashboard-wallet-list">
           @for (wallet of wallets(); track wallet.walletId) {
-            <li>
+            <li [class.wallet-row-selected]="selectedWalletId() === wallet.walletId">
               <span class="wallet-list-icon material-symbols-outlined" aria-hidden="true">
                 {{ walletTypeIcon(wallet.walletType) }}
               </span>
@@ -111,17 +220,63 @@
       <div class="panel-title-row">
         <div>
           <h2 id="recent-transactions-title">Giao dịch gần đây</h2>
-          <p>Hoạt động thu chi mới nhất</p>
+          <p>Hoạt động mới nhất trong {{ activePeriodLabel().toLowerCase() }}</p>
         </div>
-        <span class="coming-soon">Sắp ra mắt</span>
+        <a routerLink="/transactions">
+          Xem tất cả
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+        </a>
       </div>
-      <div class="transaction-empty">
-        <span class="transaction-empty-icon material-symbols-outlined" aria-hidden="true">
-          receipt_long
-        </span>
-        <strong>Chưa có giao dịch</strong>
-        <p>Tính năng ghi nhận và theo dõi giao dịch sẽ sớm có mặt.</p>
-      </div>
+
+      @if (isOverviewLoading()) {
+        <div class="dashboard-empty" role="status">Đang tải giao dịch gần đây...</div>
+      } @else if (recentTransactions().length === 0) {
+        <div class="transaction-empty">
+          <span class="transaction-empty-icon material-symbols-outlined" aria-hidden="true">
+            receipt_long
+          </span>
+          <strong>Chưa có giao dịch</strong>
+          <p>Chưa ghi nhận giao dịch nào phù hợp với bộ lọc hiện tại.</p>
+        </div>
+      } @else {
+        <ul class="recent-tx-list">
+          @for (tx of recentTransactions(); track tx.transactionId) {
+            <li>
+              <span
+                class="tx-badge-icon material-symbols-outlined"
+                [class.tx-income]="tx.transactionType === 'INCOME'"
+                [class.tx-expense]="tx.transactionType === 'EXPENSE'"
+                [class.tx-transfer]="tx.transactionType === 'TRANSFER'"
+                aria-hidden="true"
+              >
+                {{
+                  tx.transactionType === 'INCOME'
+                    ? 'south_west'
+                    : tx.transactionType === 'EXPENSE'
+                      ? 'north_east'
+                      : 'swap_horiz'
+                }}
+              </span>
+              <span class="tx-copy">
+                <strong>{{ tx.categoryName || getTransactionTypeLabel(tx.transactionType) }}</strong>
+                <small>
+                  {{ tx.walletName || 'Ví cá nhân' }} · {{ formatTransactionDate(tx.transactionDate) }}
+                  @if (tx.note) {
+                    · {{ tx.note }}
+                  }
+                </small>
+              </span>
+              <strong
+                class="tx-amount"
+                [class.kpi-income]="tx.transactionType === 'INCOME'"
+                [class.kpi-expense]="tx.transactionType === 'EXPENSE'"
+              >
+                {{ tx.transactionType === 'INCOME' ? '+' : tx.transactionType === 'EXPENSE' ? '-' : '' }}{{ tx.amount | currencyVnd }}
+              </strong>
+            </li>
+          }
+        </ul>
+      }
     </section>
   </div>
 </section>

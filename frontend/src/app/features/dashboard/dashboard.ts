@@ -8,9 +8,14 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, takeUntil } from 'rxjs';
+import { DashboardPeriodPreset, FinancialSummary } from '../../core/models/report.model';
+import { Transaction } from '../../core/models/transaction.model';
 import { Wallet } from '../../core/models/wallet.model';
+import { ReportService } from '../../core/services/report.service';
+import { TransactionService } from '../../core/services/transaction.service';
 import { WalletService } from '../../core/services/wallet.service';
 import { getErrorMessage } from '../../core/utils/error-message.util';
 import { getWalletTypeIcon, getWalletTypeLabel } from '../../core/utils/wallet-type.util';
@@ -18,26 +23,105 @@ import { CurrencyVndPipe } from '../../shared/pipes/currency-vnd.pipe';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [CurrencyVndPipe, RouterLink],
+  imports: [CurrencyVndPipe, RouterLink, ReactiveFormsModule],
   templateUrl: './dashboard.html',
-  styleUrl: './dashboard.css',
+  styleUrls: ['./dashboard.css', './dashboard-widgets.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Dashboard implements OnInit {
+  private readonly fb = inject(FormBuilder);
   private readonly walletService = inject(WalletService);
+  private readonly reportService = inject(ReportService);
+  private readonly transactionService = inject(TransactionService);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly cancelOverview$ = new Subject<void>();
+
+  protected readonly periodOptions: ReadonlyArray<{ value: DashboardPeriodPreset; label: string }> = [
+    { value: 'THIS_MONTH', label: 'Tháng này' },
+    { value: 'LAST_MONTH', label: 'Tháng trước' },
+    { value: 'THIS_QUARTER', label: 'Quý này' },
+    { value: 'THIS_YEAR', label: 'Năm nay' },
+    { value: 'CUSTOM', label: 'Tùy chọn' },
+  ];
+
   protected readonly wallets = signal<Wallet[]>([]);
-  protected readonly isLoading = signal(true);
-  protected readonly errorMessage = signal('');
-  protected readonly totalBalance = computed(() =>
-    this.wallets()
-      .filter((wallet) => wallet.isActive !== false)
-      .reduce((total, wallet) => total + wallet.balance, 0),
+  protected readonly summary = signal<FinancialSummary | null>(null);
+  protected readonly recentTransactions = signal<Transaction[]>([]);
+
+  protected readonly selectedPeriod = signal<DashboardPeriodPreset>('THIS_MONTH');
+  protected readonly selectedWalletId = signal<number | null>(null);
+  protected readonly customRangeError = signal('');
+
+  protected readonly isWalletsLoading = signal(true);
+  protected readonly isOverviewLoading = signal(true);
+  protected readonly walletsErrorMessage = signal('');
+  protected readonly overviewErrorMessage = signal('');
+
+  protected readonly customRangeForm = this.fb.nonNullable.group({
+    fromDate: [this.getDefaultFromDate(), [Validators.required]],
+    toDate: [this.getDefaultToDate(), [Validators.required]],
+  });
+
+  protected readonly isCustomPeriod = computed(() => this.selectedPeriod() === 'CUSTOM');
+  protected readonly isLoading = computed(
+    () => this.isWalletsLoading() || this.isOverviewLoading(),
   );
+  protected readonly errorMessage = computed(
+    () => this.overviewErrorMessage() || this.walletsErrorMessage(),
+  );
+
+  protected readonly selectedWallet = computed(() => {
+    const id = this.selectedWalletId();
+    if (id == null) {
+      return null;
+    }
+    return this.wallets().find((wallet) => wallet.walletId === id) ?? null;
+  });
+
+  protected readonly totalWalletBalance = computed(() => {
+    const wallet = this.selectedWallet();
+    if (wallet) {
+      return wallet.balance;
+    }
+    const summaryData = this.summary();
+    if (summaryData && summaryData.totalWalletBalance != null) {
+      return summaryData.totalWalletBalance;
+    }
+    return this.wallets()
+      .filter((item) => item.isActive !== false)
+      .reduce((total, item) => total + item.balance, 0);
+  });
+
   protected readonly activeWalletCount = computed(
     () => this.wallets().filter((wallet) => wallet.isActive !== false).length,
   );
+
+  protected readonly totalIncome = computed(() => this.summary()?.totalIncome ?? 0);
+  protected readonly totalExpense = computed(() => this.summary()?.totalExpense ?? 0);
+  protected readonly netBalance = computed(() => this.summary()?.netBalance ?? 0);
+  protected readonly transactionCount = computed(() => this.summary()?.transactionCount ?? 0);
+
+  protected readonly expenseRatio = computed<number | null>(() => {
+    const income = this.totalIncome();
+    if (income <= 0) {
+      return null;
+    }
+    return Math.round((this.totalExpense() / income) * 100);
+  });
+
+  protected readonly activePeriodLabel = computed(() => {
+    const preset = this.selectedPeriod();
+    if (preset === 'CUSTOM') {
+      const { fromDate, toDate } = this.customRangeForm.getRawValue();
+      if (fromDate && toDate) {
+        return `${this.formatDisplayDate(fromDate)} – ${this.formatDisplayDate(toDate)}`;
+      }
+      return 'Kỳ tùy chọn';
+    }
+    return this.periodOptions.find((item) => item.value === preset)?.label ?? 'Tháng này';
+  });
+
   protected readonly walletTypeIcon = getWalletTypeIcon;
   protected readonly walletTypeLabel = getWalletTypeLabel;
   protected readonly today = new Intl.DateTimeFormat('vi-VN', {
@@ -47,25 +131,200 @@ export class Dashboard implements OnInit {
     year: 'numeric',
   }).format(new Date());
 
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.cancelOverview$.next();
+      this.cancelOverview$.complete();
+    });
+  }
+
   ngOnInit(): void {
     this.loadWallets();
+    this.loadOverviewData();
   }
 
   protected loadWallets(): void {
-    this.errorMessage.set('');
-    this.isLoading.set(true);
+    this.walletsErrorMessage.set('');
+    this.isWalletsLoading.set(true);
     this.walletService
       .getWallets()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoading.set(false)),
+        finalize(() => this.isWalletsLoading.set(false)),
       )
       .subscribe({
         next: (wallets) => this.wallets.set(wallets),
         error: (error: unknown) =>
-          this.errorMessage.set(
-            getErrorMessage(error, 'Không thể tải dữ liệu tổng quan. Vui lòng thử lại.'),
+          this.walletsErrorMessage.set(
+            getErrorMessage(error, 'Không thể tải danh sách ví. Vui lòng thử lại.'),
           ),
       });
+  }
+
+  protected loadOverviewData(): void {
+    const range = this.resolveDateRange();
+    if (!range) {
+      return;
+    }
+
+    this.cancelOverview$.next();
+    this.overviewErrorMessage.set('');
+    this.isOverviewLoading.set(true);
+
+    const walletId = this.selectedWalletId();
+
+    forkJoin({
+      summary: this.reportService.getFinancialSummary({
+        walletId,
+        fromDate: range.fromDate,
+        toDate: range.toDate,
+      }),
+      recent: this.transactionService
+        .getTransactions({
+          walletId,
+          fromDate: range.fromDate,
+          toDate: range.toDate,
+          page: 0,
+          size: 5,
+        })
+        .pipe(catchError(() => of({ items: [], page: 0, size: 5, totalElements: 0, totalPages: 0 }))),
+    })
+      .pipe(
+        takeUntil(this.cancelOverview$),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isOverviewLoading.set(false)),
+      )
+      .subscribe({
+        next: ({ summary, recent }) => {
+          this.summary.set(summary);
+          this.recentTransactions.set(recent.items ?? []);
+        },
+        error: (error: unknown) =>
+          this.overviewErrorMessage.set(
+            getErrorMessage(error, 'Không thể tải dữ liệu tổng quan tài chính. Vui lòng thử lại.'),
+          ),
+      });
+  }
+
+  protected onRetryAll(): void {
+    if (this.walletsErrorMessage()) {
+      this.loadWallets();
+    }
+    this.loadOverviewData();
+  }
+
+  protected onSelectPeriod(preset: DashboardPeriodPreset): void {
+    this.customRangeError.set('');
+    this.selectedPeriod.set(preset);
+    if (preset !== 'CUSTOM') {
+      this.loadOverviewData();
+    }
+  }
+
+  protected onWalletFilterChange(event: Event): void {
+    const select = event.target as HTMLSelectElement | null;
+    const raw = select?.value ?? '';
+    this.selectedWalletId.set(raw ? Number(raw) : null);
+    this.loadOverviewData();
+  }
+
+  protected onApplyCustomRange(): void {
+    const { fromDate, toDate } = this.customRangeForm.getRawValue();
+    if (!fromDate || !toDate) {
+      this.customRangeError.set('Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc.');
+      return;
+    }
+    if (fromDate > toDate) {
+      this.customRangeError.set('Ngày bắt đầu không được sau ngày kết thúc.');
+      return;
+    }
+    this.customRangeError.set('');
+    this.loadOverviewData();
+  }
+
+  protected getTransactionTypeLabel(type: Transaction['transactionType']): string {
+    if (type === 'INCOME') {
+      return 'Thu nhập';
+    }
+    if (type === 'EXPENSE') {
+      return 'Chi tiêu';
+    }
+    return 'Chuyển ví';
+  }
+
+  protected formatTransactionDate(dateString: string): string {
+    const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) {
+      return dateString;
+    }
+    return new Intl.DateTimeFormat('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(date);
+  }
+
+  private resolveDateRange(): { fromDate: string; toDate: string } | null {
+    const preset = this.selectedPeriod();
+    if (preset === 'CUSTOM') {
+      const { fromDate, toDate } = this.customRangeForm.getRawValue();
+      if (!fromDate || !toDate || fromDate > toDate) {
+        this.customRangeError.set('Khoảng thời gian tùy chọn chưa hợp lệ.');
+        return null;
+      }
+      return {
+        fromDate: `${fromDate}T00:00:00`,
+        toDate: `${toDate}T23:59:59`,
+      };
+    }
+
+    const now = new Date();
+    let start: Date;
+    let end: Date;
+
+    if (preset === 'LAST_MONTH') {
+      start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0);
+      end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+    } else if (preset === 'THIS_QUARTER') {
+      const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
+      start = new Date(now.getFullYear(), quarterStartMonth, 1, 0, 0, 0);
+      end = new Date(now.getFullYear(), quarterStartMonth + 3, 0, 23, 59, 59);
+    } else if (preset === 'THIS_YEAR') {
+      start = new Date(now.getFullYear(), 0, 1, 0, 0, 0);
+      end = new Date(now.getFullYear(), 11, 31, 23, 59, 59);
+    } else {
+      start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
+      end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    }
+
+    return {
+      fromDate: this.toLocalIsoDateTime(start),
+      toDate: this.toLocalIsoDateTime(end),
+    };
+  }
+
+  private toLocalIsoDateTime(date: Date): string {
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+
+  private formatDisplayDate(isoDate: string): string {
+    const parts = isoDate.split('-');
+    if (parts.length !== 3) {
+      return isoDate;
+    }
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  private getDefaultFromDate(): string {
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+  }
+
+  private getDefaultToDate(): string {
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   }
 }

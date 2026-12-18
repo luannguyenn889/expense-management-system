@@ -1,0 +1,322 @@
+.dashboard-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.period-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #e4e8f1;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.period-tab {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #525f77;
+  cursor: pointer;
+  font: 600 12px 'Be Vietnam Pro', sans-serif;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.period-tab:hover {
+  background: #f1f5fe;
+  color: #2864e8;
+}
+
+.period-tab.active {
+  background: #2864e8;
+  color: #fff;
+}
+
+.wallet-filter {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #dfe4ef;
+  border-radius: 10px;
+  background: #fff;
+  color: #36445f;
+}
+
+.wallet-filter .material-symbols-outlined {
+  color: #2864e8;
+  font-size: 18px;
+}
+
+.wallet-filter select {
+  min-width: 150px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #1b2435;
+  cursor: pointer;
+  font: 600 12.5px 'Be Vietnam Pro', sans-serif;
+}
+
+.custom-range-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e4e8f1;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.range-input-field {
+  display: grid;
+  gap: 4px;
+  color: #525f77;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.range-input-field input {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #d1d8e7;
+  border-radius: 8px;
+  color: #1b2435;
+  font: 500 12.5px 'Be Vietnam Pro', sans-serif;
+}
+
+.range-apply-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #2864e8;
+  color: #fff;
+  cursor: pointer;
+  font: 700 12px 'Be Vietnam Pro', sans-serif;
+}
+
+.range-error-text {
+  width: 100%;
+  margin: 0;
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.summary-skeleton {
+  height: 28px;
+  width: 72%;
+  margin: 10px 0 6px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #edf1fa 25%, #f7f9fe 50%, #edf1fa 75%);
+  background-size: 200% 100%;
+  animation: dash-shimmer 1.3s infinite linear;
+}
+
+@keyframes dash-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.period-empty-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px dashed #c8d6f5;
+  border-radius: 13px;
+  background: #f6f9ff;
+}
+
+.period-empty-callout .material-symbols-outlined {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e7efff;
+  color: #2864e8;
+}
+
+.period-empty-callout > div {
+  flex: 1;
+  min-width: 200px;
+}
+
+.period-empty-callout strong {
+  display: block;
+  font-size: 13px;
+}
+
+.period-empty-callout p {
+  margin: 3px 0 0;
+  color: #5b6780;
+  font-size: 12px;
+}
+
+.callout-cta {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: #2864e8;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dashboard-wallet-list,
+.recent-tx-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-wallet-list li,
+.recent-tx-list li {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border-bottom: 1px solid #f1f2f6;
+}
+
+.dashboard-wallet-list li:last-child,
+.recent-tx-list li:last-child {
+  border-bottom: 0;
+}
+
+.wallet-row-selected {
+  border-radius: 9px;
+  background: #f4f8ff;
+}
+
+.wallet-list-icon,
+.tx-badge-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border-radius: 10px;
+  font-size: 18px;
+}
+
+.wallet-list-icon {
+  background: #edf3ff;
+  color: #2864e8;
+}
+
+.tx-income {
+  background: #eaf8f2;
+  color: #137a55;
+}
+
+.tx-expense {
+  background: #fff0f0;
+  color: #be2626;
+}
+
+.tx-transfer {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.wallet-list-copy,
+.tx-copy {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wallet-list-copy strong,
+.tx-copy strong {
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet-list-copy small,
+.tx-copy small {
+  overflow: hidden;
+  color: #64728a;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet-list-balance,
+.tx-amount {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dashboard-empty,
+.transaction-empty {
+  display: grid;
+  min-height: 170px;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: #64728a;
+  font-size: 12px;
+  text-align: center;
+}
+
+.dashboard-empty > .material-symbols-outlined,
+.transaction-empty-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: #f0f4fc;
+  color: #5b75a8;
+  font-size: 22px;
+}
+
+.dashboard-empty strong,
+.transaction-empty strong {
+  color: #2a364e;
+  font-size: 13px;
+}
+
+.dashboard-empty a {
+  color: #2864e8;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.transaction-empty p {
+  max-width: 260px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summary-skeleton {
+    animation: none;
+  }
+}

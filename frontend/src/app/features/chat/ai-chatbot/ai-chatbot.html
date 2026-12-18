@@ -7,7 +7,7 @@
     <header class="widget-header">
       <div class="widget-title-group">
         <span class="widget-brand-icon" aria-hidden="true">
-          <span class="material-symbols-outlined">auto_awesome</span>
+          <app-ai-mascot size="md" [mood]="isLoading() ? 'thinking' : 'idle'" />
         </span>
         <div>
           <h2 id="ai-chatbot-heading">WealthWise AI</h2>
@@ -187,8 +187,8 @@
         >
           @if (!hasMessages() && !isLoading()) {
             <div class="chat-welcome">
-              <div class="ai-emblem" aria-hidden="true">
-                <span class="material-symbols-outlined">auto_awesome</span>
+              <div class="ai-emblem-mascot" aria-hidden="true">
+                <app-ai-mascot size="lg" mood="happy" />
               </div>
               <h2>Bạn muốn phân tích tài chính điều gì?</h2>
               <p>
@@ -229,8 +229,8 @@
                   [class.message-row-assistant]="msg.role === 'assistant'"
                 >
                   @if (msg.role === 'assistant') {
-                    <div class="avatar avatar-ai" aria-hidden="true">
-                      <span class="material-symbols-outlined">auto_awesome</span>
+                    <div class="avatar avatar-ai-mascot" aria-hidden="true">
+                      <app-ai-mascot size="sm" mood="idle" />
                     </div>
                   }
 
@@ -294,8 +294,8 @@
                   class="message-row message-row-assistant"
                   aria-label="Đang chờ phản hồi từ AI"
                 >
-                  <div class="avatar avatar-ai" aria-hidden="true">
-                    <span class="material-symbols-outlined">auto_awesome</span>
+                  <div class="avatar avatar-ai-mascot" aria-hidden="true">
+                    <app-ai-mascot size="sm" mood="thinking" />
                   </div>
                   <div class="message-bubble loading-bubble">
                     <div class="loading-header">

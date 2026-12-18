@@ -10,11 +10,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { ChatSessionService } from '../../../core/services/chat-session.service';
+import { AiMascot } from '../../../shared/components/ai-mascot/ai-mascot';
 import { AiChatbot } from '../ai-chatbot/ai-chatbot';
 
 @Component({
   selector: 'app-ai-chat-widget',
-  imports: [AiChatbot],
+  imports: [AiChatbot, AiMascot],
   templateUrl: './ai-chat-widget.html',
   styleUrl: './ai-chat-widget.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

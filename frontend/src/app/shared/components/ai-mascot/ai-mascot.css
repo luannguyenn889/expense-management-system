@@ -1,0 +1,106 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mascot-shell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.mascot-svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 3px 8px rgb(40 100 232 / 18%));
+}
+
+.mascot-lg .mascot-svg {
+  filter: drop-shadow(0 10px 22px rgb(76 62 224 / 24%));
+}
+
+.mascot-idle .mascot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wisy-blink 4.5s infinite ease-in-out;
+}
+
+.mascot-happy .mascot-svg {
+  animation: wisy-float 3s infinite ease-in-out;
+}
+
+.mascot-thinking .mascot-antenna {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: wisy-antenna-pulse 1.2s infinite ease-in-out;
+}
+
+.mascot-thinking .dot-1,
+.mascot-thinking .dot-2,
+.mascot-thinking .dot-3 {
+  animation: wisy-think-dot 1s infinite ease-in-out;
+}
+
+.mascot-thinking .dot-2 {
+  animation-delay: 0.18s;
+}
+
+.mascot-thinking .dot-3 {
+  animation-delay: 0.36s;
+}
+
+@keyframes wisy-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.14);
+  }
+}
+
+@keyframes wisy-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes wisy-antenna-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes wisy-think-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-idle .mascot-eyes,
+  .mascot-happy .mascot-svg,
+  .mascot-thinking .mascot-antenna,
+  .mascot-thinking .dot-1,
+  .mascot-thinking .dot-2,
+  .mascot-thinking .dot-3 {
+    animation: none;
+  }
+}

@@ -229,12 +229,18 @@
 }
 
 .ai-emblem,
+.ai-emblem-mascot,
 .quick-prompt-icon,
 .avatar,
+.avatar-ai-mascot,
 .widget-brand-icon,
 .widget-icon-btn {
   display: grid;
   place-items: center;
+}
+
+.ai-emblem-mascot {
+  margin-bottom: 2px;
 }
 
 .ai-emblem {
@@ -361,6 +367,14 @@
 .avatar-ai {
   background: linear-gradient(135deg, #2864e8, #7c3aed);
   color: #fff;
+}
+
+.avatar-ai-mascot {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  background: #f1f4fd;
 }
 
 .avatar-user {

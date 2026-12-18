@@ -11,7 +11,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, of, Subject, takeUntil } from 'rxjs';
-import { DashboardPeriodPreset, FinancialSummary } from '../../core/models/report.model';
+import {
+  CashflowPoint,
+  DashboardPeriodPreset,
+  FinancialSummary,
+  IncomeExpenseComparison,
+} from '../../core/models/report.model';
 import { Transaction } from '../../core/models/transaction.model';
 import { Wallet } from '../../core/models/wallet.model';
 import { ReportService } from '../../core/services/report.service';
@@ -20,10 +25,11 @@ import { WalletService } from '../../core/services/wallet.service';
 import { getErrorMessage } from '../../core/utils/error-message.util';
 import { getWalletTypeIcon, getWalletTypeLabel } from '../../core/utils/wallet-type.util';
 import { CurrencyVndPipe } from '../../shared/pipes/currency-vnd.pipe';
+import { CashflowChart } from '../report/cashflow-chart/cashflow-chart';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [CurrencyVndPipe, RouterLink, ReactiveFormsModule],
+  imports: [CurrencyVndPipe, RouterLink, ReactiveFormsModule, CashflowChart],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css', './dashboard-widgets.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +54,10 @@ export class Dashboard implements OnInit {
   protected readonly wallets = signal<Wallet[]>([]);
   protected readonly summary = signal<FinancialSummary | null>(null);
   protected readonly recentTransactions = signal<Transaction[]>([]);
+  protected readonly cashflowPoints = signal<CashflowPoint[]>([]);
+  protected readonly cashflowComparison = signal<IncomeExpenseComparison | null>(null);
+  protected readonly isCashflowLoading = signal(true);
+  protected readonly cashflowErrorMessage = signal('');
 
   protected readonly selectedPeriod = signal<DashboardPeriodPreset>('THIS_MONTH');
   protected readonly selectedWalletId = signal<number | null>(null);
@@ -141,6 +151,7 @@ export class Dashboard implements OnInit {
   ngOnInit(): void {
     this.loadWallets();
     this.loadOverviewData();
+    this.loadCashflowPreview();
   }
 
   protected loadWallets(): void {
@@ -206,11 +217,37 @@ export class Dashboard implements OnInit {
       });
   }
 
+  protected loadCashflowPreview(): void {
+    this.cashflowErrorMessage.set('');
+    this.isCashflowLoading.set(true);
+    const walletId = this.selectedWalletId();
+
+    forkJoin({
+      points: this.reportService.getMonthlyCashflowTrend(6, walletId),
+      comparison: this.reportService
+        .getIncomeExpenseComparison({ walletId, period: 'MONTH' })
+        .pipe(catchError(() => of(null))),
+    })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isCashflowLoading.set(false)),
+      )
+      .subscribe({
+        next: ({ points, comparison }) => {
+          this.cashflowPoints.set(points);
+          this.cashflowComparison.set(comparison);
+        },
+        error: () =>
+          this.cashflowErrorMessage.set('Không thể tải biểu đồ thu chi 6 tháng gần nhất.'),
+      });
+  }
+
   protected onRetryAll(): void {
     if (this.walletsErrorMessage()) {
       this.loadWallets();
     }
     this.loadOverviewData();
+    this.loadCashflowPreview();
   }
 
   protected onSelectPeriod(preset: DashboardPeriodPreset): void {
@@ -226,6 +263,7 @@ export class Dashboard implements OnInit {
     const raw = select?.value ?? '';
     this.selectedWalletId.set(raw ? Number(raw) : null);
     this.loadOverviewData();
+    this.loadCashflowPreview();
   }
 
   protected onApplyCustomRange(): void {

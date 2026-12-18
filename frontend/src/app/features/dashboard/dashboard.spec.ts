@@ -39,6 +39,8 @@ describe('Dashboard', () => {
     const walletService = { getWallets: vi.fn().mockReturnValue(of(createWallets())) };
     const reportService = {
       getFinancialSummary: vi.fn().mockReturnValue(of(createSummary())),
+      getMonthlyCashflowTrend: vi.fn().mockReturnValue(of([])),
+      getIncomeExpenseComparison: vi.fn().mockReturnValue(of(null)),
     };
     const transactionService = {
       getTransactions: vi.fn().mockReturnValue(
@@ -98,6 +100,8 @@ describe('Dashboard', () => {
     const walletService = { getWallets: vi.fn().mockReturnValue(of(createWallets())) };
     const reportService = {
       getFinancialSummary: vi.fn().mockReturnValue(of(createSummary())),
+      getMonthlyCashflowTrend: vi.fn().mockReturnValue(of([])),
+      getIncomeExpenseComparison: vi.fn().mockReturnValue(of(null)),
     };
     const transactionService = {
       getTransactions: vi.fn().mockReturnValue(
@@ -142,6 +146,8 @@ describe('Dashboard', () => {
         .mockReturnValueOnce(summarySubject.asObservable())
         .mockReturnValueOnce(throwError(() => new Error('Lỗi kết nối báo cáo')))
         .mockReturnValueOnce(of(createSummary({ totalIncome: 0, totalExpense: 0, netBalance: 0, transactionCount: 0 }))),
+      getMonthlyCashflowTrend: vi.fn().mockReturnValue(of([])),
+      getIncomeExpenseComparison: vi.fn().mockReturnValue(of(null)),
     };
     const transactionService = {
       getTransactions: vi.fn().mockReturnValue(

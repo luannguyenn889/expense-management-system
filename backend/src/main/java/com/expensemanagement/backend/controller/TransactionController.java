@@ -1,5 +1,6 @@
 package com.expensemanagement.backend.controller;
 
+import com.expensemanagement.backend.DTO.request.TransactionCreateRequest;
 import com.expensemanagement.backend.DTO.request.TransactionFilterRequest;
 import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
@@ -36,6 +37,19 @@ public class TransactionController {
     ) {
         this.transactionService = transactionService;
         this.transactionQueryService = transactionQueryService;
+    }
+
+    /**
+     * [CNTT46-85] Tạo giao dịch Thu nhập hoặc Chi tiêu theo ví và danh mục.
+     */
+    @PostMapping
+    public ResponseEntity<ApiResponse<TransactionResponse>> createTransaction(
+            @Valid @RequestBody TransactionCreateRequest request
+    ) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        TransactionResponse response = transactionService.createTransaction(currentUserId, request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.created("Tạo giao dịch thành công", response));
     }
 
     /**

@@ -24,12 +24,13 @@ import { TransactionService } from '../../../core/services/transaction.service';
 import { WalletService } from '../../../core/services/wallet.service';
 import { getErrorMessage } from '../../../core/utils/error-message.util';
 import { CurrencyVndPipe } from '../../../shared/pipes/currency-vnd.pipe';
+import { TransactionCreateModal } from '../transaction-create-modal/transaction-create-modal';
 
 const MAX_AMOUNT = 9_999_999_999_999;
 
 @Component({
   selector: 'app-transaction-history',
-  imports: [ReactiveFormsModule, CurrencyVndPipe, RouterLink],
+  imports: [ReactiveFormsModule, CurrencyVndPipe, RouterLink, TransactionCreateModal],
   templateUrl: './transaction-history.html',
   styleUrl: './transaction-history.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,6 +56,7 @@ export class TransactionHistory implements OnInit {
   protected readonly errorMessage = signal('');
   protected readonly feedback = signal<{ type: 'success' | 'error'; message: string } | null>(null);
 
+  protected readonly showCreateModal = signal(false);
   protected readonly showDepositModal = signal(false);
   protected readonly editingTransaction = signal<Transaction | null>(null);
 
@@ -186,6 +188,27 @@ export class TransactionHistory implements OnInit {
   protected goToPage(nextPage: number): void {
     if (nextPage < 0 || nextPage >= this.totalPages()) return;
     this.loadTransactions(nextPage);
+  }
+
+  protected openCreateModal(): void {
+    this.feedback.set(null);
+    this.showCreateModal.set(true);
+  }
+
+  protected closeCreateModal(): void {
+    this.showCreateModal.set(false);
+  }
+
+  protected onTransactionCreated(created: Transaction): void {
+    this.showCreateModal.set(false);
+    const kindLabel = created.transactionType === 'EXPENSE' ? 'khoản chi' : 'khoản thu';
+    const categoryLabel = created.categoryName ? ` (${created.categoryName})` : '';
+    this.feedback.set({
+      type: 'success',
+      message: `Đã ghi nhận ${kindLabel} ${created.amount.toLocaleString('vi-VN')} đ${categoryLabel}.`,
+    });
+    this.refreshWalletsAndHistory(0);
+    this.budgetAlertState.refreshAlerts();
   }
 
   protected openDepositModal(): void {

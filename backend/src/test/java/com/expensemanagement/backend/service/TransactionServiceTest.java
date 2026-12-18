@@ -1,5 +1,6 @@
 package com.expensemanagement.backend.service;
 
+import com.expensemanagement.backend.DTO.request.TransactionCreateRequest;
 import com.expensemanagement.backend.DTO.request.TransactionFilterRequest;
 import com.expensemanagement.backend.DTO.request.TransactionUpdateRequest;
 import com.expensemanagement.backend.DTO.request.WalletDepositRequest;
@@ -816,5 +817,234 @@ class TransactionServiceTest {
         // 2. Act & 3. Assert (When & Then)
         assertThatThrownBy(() -> transactionService.getTransactionById(1L, 81L))
                 .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] Tạo giao dịch EXPENSE hợp lệ -> Trừ số dư ví và lưu giao dịch")
+    void createTransaction_withValidExpense_shouldDeductBalanceAndSave() {
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L)
+                .userId(userId)
+                .walletName("Ví Tiền Mặt")
+                .balance(new BigDecimal("500000.00"))
+                .isActive(true)
+                .build();
+        Category category = Category.builder()
+                .categoryId(3L)
+                .userId(userId)
+                .categoryName("Ăn sáng")
+                .categoryType("EXPENSE")
+                .isActive(true)
+                .build();
+        LocalDateTime txTime = LocalDateTime.of(2026, 12, 18, 7, 30);
+        TransactionCreateRequest request = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(3L)
+                .transactionType("expense")
+                .amount(new BigDecimal("45000.00"))
+                .transactionDate(txTime)
+                .note("  Phở bò  ")
+                .build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(3L)).thenReturn(Optional.of(category));
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> {
+            Transaction tx = inv.getArgument(0);
+            tx.setTransactionId(201L);
+            return tx;
+        });
+
+        TransactionResponse response = transactionService.createTransaction(userId, request);
+
+        assertThat(wallet.getBalance()).isEqualByComparingTo("455000.00");
+        assertThat(response.getTransactionId()).isEqualTo(201L);
+        assertThat(response.getTransactionType()).isEqualTo("EXPENSE");
+        assertThat(response.getCategoryName()).isEqualTo("Ăn sáng");
+        assertThat(response.getNote()).isEqualTo("Phở bò");
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] Tạo giao dịch INCOME hợp lệ -> Cộng số dư ví và lưu giao dịch")
+    void createTransaction_withValidIncome_shouldIncreaseBalanceAndSave() {
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L)
+                .userId(userId)
+                .walletName("Ví Ngân Hàng")
+                .balance(new BigDecimal("1000000.00"))
+                .isActive(true)
+                .build();
+        Category category = Category.builder()
+                .categoryId(5L)
+                .userId(null)
+                .categoryName("Lương")
+                .categoryType("INCOME")
+                .isActive(true)
+                .build();
+        TransactionCreateRequest request = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(5L)
+                .transactionType("INCOME")
+                .amount(new BigDecimal("2500000.00"))
+                .build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(5L)).thenReturn(Optional.of(category));
+        when(walletRepository.save(any(Wallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> {
+            Transaction tx = inv.getArgument(0);
+            tx.setTransactionId(202L);
+            return tx;
+        });
+
+        TransactionResponse response = transactionService.createTransaction(userId, request);
+
+        assertThat(wallet.getBalance()).isEqualByComparingTo("3500000.00");
+        assertThat(response.getTransactionId()).isEqualTo(202L);
+        assertThat(response.getTransactionType()).isEqualTo("INCOME");
+        assertThat(response.getCategoryName()).isEqualTo("Lương");
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] Chi tiêu vượt quá số dư ví -> Ném IllegalArgumentException và không lưu")
+    void createTransaction_whenExpenseExceedsBalance_shouldThrowIllegalArgumentException() {
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L)
+                .userId(userId)
+                .walletName("Ví Tiền Mặt")
+                .balance(new BigDecimal("30000.00"))
+                .isActive(true)
+                .build();
+        Category category = Category.builder()
+                .categoryId(3L)
+                .userId(userId)
+                .categoryName("Ăn sáng")
+                .categoryType("EXPENSE")
+                .isActive(true)
+                .build();
+        TransactionCreateRequest request = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(3L)
+                .transactionType("EXPENSE")
+                .amount(new BigDecimal("50000.00"))
+                .build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(3L)).thenReturn(Optional.of(category));
+
+        assertThatThrownBy(() -> transactionService.createTransaction(userId, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Số dư ví không đủ");
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] Danh mục không khớp loại giao dịch -> Ném IllegalArgumentException")
+    void createTransaction_whenCategoryTypeMismatch_shouldThrowIllegalArgumentException() {
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L)
+                .userId(userId)
+                .walletName("Ví Tiền Mặt")
+                .balance(new BigDecimal("500000.00"))
+                .isActive(true)
+                .build();
+        Category incomeCategory = Category.builder()
+                .categoryId(5L)
+                .userId(userId)
+                .categoryName("Lương")
+                .categoryType("INCOME")
+                .isActive(true)
+                .build();
+        TransactionCreateRequest request = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(5L)
+                .transactionType("EXPENSE")
+                .amount(new BigDecimal("50000.00"))
+                .build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(5L)).thenReturn(Optional.of(incomeCategory));
+
+        assertThatThrownBy(() -> transactionService.createTransaction(userId, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Loại danh mục không phù hợp");
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] Truyền transactionType không hợp lệ (TRANSFER) -> Ném IllegalArgumentException")
+    void createTransaction_withInvalidType_shouldThrowIllegalArgumentException() {
+        TransactionCreateRequest request = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(3L)
+                .transactionType("TRANSFER")
+                .amount(new BigDecimal("50000.00"))
+                .build();
+
+        assertThatThrownBy(() -> transactionService.createTransaction(1L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("INCOME hoặc EXPENSE");
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] Tạo giao dịch trên ví đã ngừng hoạt động -> Ném IllegalArgumentException")
+    void createTransaction_withInactiveWallet_shouldThrowIllegalArgumentException() {
+        Long userId = 1L;
+        Wallet inactiveWallet = Wallet.builder()
+                .walletId(10L)
+                .userId(userId)
+                .walletName("Ví Cũ")
+                .balance(new BigDecimal("500000.00"))
+                .isActive(false)
+                .build();
+        TransactionCreateRequest request = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(3L)
+                .transactionType("EXPENSE")
+                .amount(new BigDecimal("50000.00"))
+                .build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(inactiveWallet));
+
+        assertThatThrownBy(() -> transactionService.createTransaction(userId, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ngừng hoạt động");
+    }
+
+    @Test
+    @DisplayName("[CNTT46-85] Giao dịch INCOME làm số dư vượt MAX_BALANCE -> Ném IllegalArgumentException")
+    void createTransaction_whenIncomeExceedsMaxBalance_shouldThrowIllegalArgumentException() {
+        Long userId = 1L;
+        Wallet wallet = Wallet.builder()
+                .walletId(10L)
+                .userId(userId)
+                .walletName("Ví Lớn")
+                .balance(TransactionService.MAX_BALANCE)
+                .isActive(true)
+                .build();
+        Category incomeCategory = Category.builder()
+                .categoryId(5L)
+                .userId(userId)
+                .categoryName("Thưởng")
+                .categoryType("INCOME")
+                .isActive(true)
+                .build();
+        TransactionCreateRequest request = TransactionCreateRequest.builder()
+                .walletId(10L)
+                .categoryId(5L)
+                .transactionType("INCOME")
+                .amount(new BigDecimal("1000.00"))
+                .build();
+
+        when(walletRepository.findById(10L)).thenReturn(Optional.of(wallet));
+        when(categoryRepository.findByCategoryIdAndIsActiveTrue(5L)).thenReturn(Optional.of(incomeCategory));
+
+        assertThatThrownBy(() -> transactionService.createTransaction(userId, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không được vượt quá");
+        verify(transactionRepository, never()).save(any());
     }
 }

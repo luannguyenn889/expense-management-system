@@ -42,6 +42,15 @@ export interface WalletDepositRequest {
   note?: string;
 }
 
+export interface TransactionCreateRequest {
+  walletId: number;
+  categoryId: number;
+  transactionType: 'INCOME' | 'EXPENSE';
+  amount: number;
+  transactionDate?: string;
+  note?: string;
+}
+
 export interface TransactionUpdateRequest {
   amount: number;
   categoryId?: number | null;

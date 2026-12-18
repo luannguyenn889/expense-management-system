@@ -63,8 +63,24 @@ describe('TransactionHistory Component', () => {
   };
 
   function setup(historyResult = of(samplePage)) {
+    const budgetAlertState = { refreshAlerts: vi.fn() };
     const transactionService = {
       getTransactions: vi.fn().mockReturnValue(historyResult),
+      createTransaction: vi.fn().mockReturnValue(
+        of({
+          transactionId: 201,
+          walletId: 1,
+          walletName: 'Ví Tiền Mặt',
+          destinationWalletId: null,
+          destinationWalletName: null,
+          categoryId: 3,
+          categoryName: 'Ăn uống',
+          transactionType: 'EXPENSE',
+          amount: 45000,
+          transactionDate: '2026-12-18T08:00:00',
+          note: 'Ăn sáng',
+        }),
+      ),
       depositToWallet: vi.fn().mockReturnValue(
         of({
           transactionId: 102,
@@ -104,13 +120,13 @@ describe('TransactionHistory Component', () => {
         { provide: TransactionService, useValue: transactionService },
         { provide: WalletService, useValue: walletService },
         { provide: CategoryService, useValue: categoryService },
-        { provide: BudgetAlertStateService, useValue: { refreshAlerts: vi.fn() } },
+        { provide: BudgetAlertStateService, useValue: budgetAlertState },
       ],
     });
 
     const fixture = TestBed.createComponent(TransactionHistory);
     fixture.detectChanges();
-    return { fixture, transactionService };
+    return { fixture, transactionService, budgetAlertState };
   }
 
   it('should render transaction list with income/expense/transfer styling', () => {
@@ -285,5 +301,46 @@ describe('TransactionHistory Component', () => {
     );
 
     expect(fixture.nativeElement.textContent).toContain('Chưa có giao dịch phù hợp');
+  });
+
+  it('should open create transaction modal when clicking Thêm giao dịch button', () => {
+    const { fixture } = setup();
+    const el = fixture.nativeElement as HTMLElement;
+    const addButton = Array.from(el.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Thêm giao dịch'),
+    );
+
+    addButton?.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('#create-tx-modal-title')).not.toBeNull();
+  });
+
+  it('should refresh history, wallets, and budget alerts after creating a transaction', () => {
+    const { fixture, transactionService, budgetAlertState } = setup();
+    const component = fixture.componentInstance;
+
+    component['openCreateModal']();
+    fixture.detectChanges();
+
+    component['onTransactionCreated']({
+      transactionId: 201,
+      walletId: 1,
+      walletName: 'Ví Tiền Mặt',
+      destinationWalletId: null,
+      destinationWalletName: null,
+      categoryId: 3,
+      categoryName: 'Ăn uống',
+      transactionType: 'EXPENSE',
+      amount: 45000,
+      transactionDate: '2026-12-18T08:00:00',
+      note: 'Ăn sáng',
+    });
+    fixture.detectChanges();
+
+    expect(component['showCreateModal']()).toBe(false);
+    expect(budgetAlertState.refreshAlerts).toHaveBeenCalledTimes(1);
+    expect(transactionService.getTransactions).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.textContent).toContain('Đã ghi nhận khoản chi 45.000 đ (Ăn uống).');
   });
 });

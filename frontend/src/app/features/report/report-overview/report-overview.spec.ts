@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { CategoryService } from '../../../core/services/category.service';
 import { ReportService } from '../../../core/services/report.service';
 import { WalletService } from '../../../core/services/wallet.service';
 import { ReportOverview } from './report-overview';
 
 describe('ReportOverview', () => {
-  it('should load comparison and monthly cashflow trend and reload on period change', async () => {
+  it('should load comparison, category stats, and cashflow trend and reload on period change', async () => {
     const reportService = {
       getIncomeExpenseComparison: vi.fn().mockReturnValue(
         of({
@@ -30,6 +31,18 @@ describe('ReportOverview', () => {
           netChangePercentage: 27.27,
         }),
       ),
+      getCategoryStats: vi.fn().mockReturnValue(
+        of([
+          {
+            categoryId: 1,
+            categoryName: 'Ăn uống',
+            categoryType: 'EXPENSE',
+            totalAmount: 3000000,
+            percentage: 100,
+            transactionCount: 4,
+          },
+        ]),
+      ),
       getMonthlyCashflowTrend: vi.fn().mockReturnValue(
         of([
           {
@@ -46,12 +59,16 @@ describe('ReportOverview', () => {
     const walletService = {
       getWallets: vi.fn().mockReturnValue(of([])),
     };
+    const categoryService = {
+      getCategories: vi.fn().mockReturnValue(of([])),
+    };
 
     await TestBed.configureTestingModule({
       imports: [ReportOverview],
       providers: [
         { provide: ReportService, useValue: reportService },
         { provide: WalletService, useValue: walletService },
+        { provide: CategoryService, useValue: categoryService },
       ],
     }).compileComponents();
 
@@ -59,8 +76,10 @@ describe('ReportOverview', () => {
     fixture.detectChanges();
 
     expect(reportService.getIncomeExpenseComparison).toHaveBeenCalledOnce();
+    expect(reportService.getCategoryStats).toHaveBeenCalledOnce();
     expect(reportService.getMonthlyCashflowTrend).toHaveBeenCalledOnce();
     expect(fixture.nativeElement.textContent).toContain('Báo cáo & Thống kê tài chính');
+    expect(fixture.nativeElement.textContent).toContain('Ăn uống');
 
     const periodBtns = fixture.nativeElement.querySelectorAll(
       '.period-btn',
@@ -69,6 +88,7 @@ describe('ReportOverview', () => {
     fixture.detectChanges();
 
     expect(reportService.getIncomeExpenseComparison).toHaveBeenCalledTimes(2);
+    expect(reportService.getCategoryStats).toHaveBeenCalledTimes(2);
     expect(reportService.getIncomeExpenseComparison.mock.calls[1][0].period).toBe('QUARTER');
   });
 });

@@ -280,12 +280,23 @@
     </section>
   </div>
 
-  <app-cashflow-chart
-    [points]="cashflowPoints()"
-    [comparison]="cashflowComparison()"
-    [isLoading]="isCashflowLoading()"
-    [errorMessage]="cashflowErrorMessage()"
-    [periodLabel]="'6 tháng gần nhất' + (selectedWallet() ? ' · ' + selectedWallet()?.walletName : '')"
-    (retry)="loadCashflowPreview()"
-  />
+  <div class="dashboard-charts-grid">
+    <app-cashflow-chart
+      [points]="cashflowPoints()"
+      [comparison]="cashflowComparison()"
+      [isLoading]="isCashflowLoading()"
+      [errorMessage]="cashflowErrorMessage()"
+      [periodLabel]="'6 tháng gần nhất' + (selectedWallet() ? ' · ' + selectedWallet()?.walletName : '')"
+      (retry)="loadCashflowPreview()"
+    />
+
+    <app-category-expense-chart
+      [stats]="expenseCategoryStats()"
+      [allExpenseCategories]="expenseCategories()"
+      [isLoading]="isOverviewLoading()"
+      [errorMessage]="overviewErrorMessage()"
+      [periodLabel]="activePeriodLabel()"
+      (retry)="loadOverviewData()"
+    />
+  </div>
 </section>

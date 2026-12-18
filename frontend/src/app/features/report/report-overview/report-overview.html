@@ -83,5 +83,14 @@
       [periodLabel]="'Xu hướng thu chi kết thúc tại ' + periodLabel()"
       (retry)="loadReports()"
     />
+
+    <app-category-expense-chart
+      [stats]="categoryStats()"
+      [allExpenseCategories]="expenseCategories()"
+      [isLoading]="isLoading()"
+      [errorMessage]="errorMessage()"
+      [periodLabel]="'Phân bổ chi tiêu trong ' + periodLabel()"
+      (retry)="loadReports()"
+    />
   </div>
 </section>

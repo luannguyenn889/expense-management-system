@@ -14,11 +14,14 @@ import { catchError, finalize, forkJoin, of, Subject, takeUntil } from 'rxjs';
 import {
   CashflowPoint,
   DashboardPeriodPreset,
+  FinancialCategorySummary,
   FinancialSummary,
   IncomeExpenseComparison,
 } from '../../core/models/report.model';
+import { Category } from '../../core/models/category.model';
 import { Transaction } from '../../core/models/transaction.model';
 import { Wallet } from '../../core/models/wallet.model';
+import { CategoryService } from '../../core/services/category.service';
 import { ReportService } from '../../core/services/report.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { WalletService } from '../../core/services/wallet.service';
@@ -26,10 +29,11 @@ import { getErrorMessage } from '../../core/utils/error-message.util';
 import { getWalletTypeIcon, getWalletTypeLabel } from '../../core/utils/wallet-type.util';
 import { CurrencyVndPipe } from '../../shared/pipes/currency-vnd.pipe';
 import { CashflowChart } from '../report/cashflow-chart/cashflow-chart';
+import { CategoryExpenseChart } from '../report/category-expense-chart/category-expense-chart';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [CurrencyVndPipe, RouterLink, ReactiveFormsModule, CashflowChart],
+  imports: [CurrencyVndPipe, RouterLink, ReactiveFormsModule, CashflowChart, CategoryExpenseChart],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css', './dashboard-widgets.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,6 +43,7 @@ export class Dashboard implements OnInit {
   private readonly walletService = inject(WalletService);
   private readonly reportService = inject(ReportService);
   private readonly transactionService = inject(TransactionService);
+  private readonly categoryService = inject(CategoryService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly cancelOverview$ = new Subject<void>();
@@ -58,6 +63,7 @@ export class Dashboard implements OnInit {
   protected readonly cashflowComparison = signal<IncomeExpenseComparison | null>(null);
   protected readonly isCashflowLoading = signal(true);
   protected readonly cashflowErrorMessage = signal('');
+  protected readonly expenseCategories = signal<Category[]>([]);
 
   protected readonly selectedPeriod = signal<DashboardPeriodPreset>('THIS_MONTH');
   protected readonly selectedWalletId = signal<number | null>(null);
@@ -112,6 +118,12 @@ export class Dashboard implements OnInit {
   protected readonly netBalance = computed(() => this.summary()?.netBalance ?? 0);
   protected readonly transactionCount = computed(() => this.summary()?.transactionCount ?? 0);
 
+  protected readonly expenseCategoryStats = computed<FinancialCategorySummary[]>(() =>
+    (this.summary()?.categoryBreakdown ?? []).filter(
+      (item) => item.categoryType.toUpperCase() === 'EXPENSE',
+    ),
+  );
+
   protected readonly expenseRatio = computed<number | null>(() => {
     const income = this.totalIncome();
     if (income <= 0) {
@@ -150,8 +162,19 @@ export class Dashboard implements OnInit {
 
   ngOnInit(): void {
     this.loadWallets();
+    this.loadExpenseCategories();
     this.loadOverviewData();
     this.loadCashflowPreview();
+  }
+
+  protected loadExpenseCategories(): void {
+    this.categoryService
+      .getCategories('EXPENSE')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (categories) => this.expenseCategories.set(categories),
+        error: () => undefined,
+      });
   }
 
   protected loadWallets(): void {

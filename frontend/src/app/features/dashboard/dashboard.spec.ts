@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { FinancialSummary } from '../../core/models/report.model';
+import { CategoryService } from '../../core/services/category.service';
 import { ReportService } from '../../core/services/report.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { WalletService } from '../../core/services/wallet.service';
@@ -75,6 +76,7 @@ describe('Dashboard', () => {
         { provide: WalletService, useValue: walletService },
         { provide: ReportService, useValue: reportService },
         { provide: TransactionService, useValue: transactionService },
+        { provide: CategoryService, useValue: { getCategories: vi.fn().mockReturnValue(of([])) } },
       ],
     }).compileComponents();
 
@@ -116,6 +118,7 @@ describe('Dashboard', () => {
         { provide: WalletService, useValue: walletService },
         { provide: ReportService, useValue: reportService },
         { provide: TransactionService, useValue: transactionService },
+        { provide: CategoryService, useValue: { getCategories: vi.fn().mockReturnValue(of([])) } },
       ],
     }).compileComponents();
 
@@ -162,6 +165,7 @@ describe('Dashboard', () => {
         { provide: WalletService, useValue: walletService },
         { provide: ReportService, useValue: reportService },
         { provide: TransactionService, useValue: transactionService },
+        { provide: CategoryService, useValue: { getCategories: vi.fn().mockReturnValue(of([])) } },
       ],
     }).compileComponents();
 

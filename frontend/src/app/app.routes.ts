@@ -53,6 +53,11 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'budgets',
+        loadComponent: () =>
+          import('./features/budget/budget-list/budget-list').then((module) => module.BudgetList),
+      },
+      {
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile').then((module) => module.Profile),

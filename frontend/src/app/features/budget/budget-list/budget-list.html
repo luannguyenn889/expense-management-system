@@ -1,0 +1,200 @@
+<section class="budget-page" aria-labelledby="budget-page-title">
+  <header class="budget-header">
+    <div>
+      <p class="budget-eyebrow">KIỂM SOÁT CHI TIÊU</p>
+      <h1 id="budget-page-title">Quản lý hạn mức ngân sách</h1>
+      <p class="budget-subtitle">
+        Thiết lập giới hạn chi tiêu theo danh mục và theo dõi mức sử dụng thực tế trong từng kỳ.
+      </p>
+    </div>
+
+    <button type="button" class="create-budget-btn" (click)="onOpenCreateModal()">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>Tạo ngân sách</span>
+    </button>
+  </header>
+
+  <section class="budget-toolbar" aria-label="Tìm kiếm và lọc ngân sách">
+    <div class="status-pills" role="group" aria-label="Lọc theo trạng thái">
+      <button
+        type="button"
+        class="status-pill"
+        [class.active]="statusFilter() === 'ALL'"
+        (click)="onSetStatusFilter('ALL')"
+      >
+        Tất cả ({{ enrichedBudgets().length }})
+      </button>
+      <button
+        type="button"
+        class="status-pill"
+        [class.active]="statusFilter() === 'ACTIVE'"
+        (click)="onSetStatusFilter('ACTIVE')"
+      >
+        Đang áp dụng
+      </button>
+      <button
+        type="button"
+        class="status-pill"
+        [class.active]="statusFilter() === 'INACTIVE'"
+        (click)="onSetStatusFilter('INACTIVE')"
+      >
+        Tạm ngưng
+      </button>
+    </div>
+
+    <div class="toolbar-right">
+      <div class="total-active-pill">
+        <span>Tổng hạn mức đang bật:</span>
+        <strong>{{ totalBudgetAmount() | currencyVnd }}</strong>
+      </div>
+      <label class="search-box">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input
+          type="search"
+          placeholder="Tìm theo tên danh mục..."
+          aria-label="Tìm ngân sách theo danh mục"
+          [value]="searchKeyword()"
+          (input)="onSearchInput($event)"
+        />
+      </label>
+    </div>
+  </section>
+
+  @if (actionSuccessMessage()) {
+    <div class="budget-success" role="status">
+      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+      <span>{{ actionSuccessMessage() }}</span>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="budget-error" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" (click)="loadData()">Thử lại</button>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="budget-grid" aria-busy="true">
+      <div class="budget-skeleton"></div>
+      <div class="budget-skeleton"></div>
+      <div class="budget-skeleton"></div>
+    </div>
+  } @else if (filteredBudgets().length === 0) {
+    <div class="budget-empty">
+      <span class="material-symbols-outlined" aria-hidden="true">savings</span>
+      <strong>
+        {{
+          enrichedBudgets().length === 0
+            ? 'Bạn chưa thiết lập ngân sách nào'
+            : 'Không tìm thấy ngân sách phù hợp'
+        }}
+      </strong>
+      <p>
+        {{
+          enrichedBudgets().length === 0
+            ? 'Tạo hạn mức cho danh mục chi tiêu để nhận cảnh báo sớm khi gần vượt ngưỡng.'
+            : 'Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm.'
+        }}
+      </p>
+      @if (enrichedBudgets().length === 0) {
+        <button type="button" class="create-budget-btn" (click)="onOpenCreateModal()">
+          Thiết lập ngân sách đầu tiên
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="budget-grid">
+      @for (item of filteredBudgets(); track item.budgetId) {
+        <article class="budget-card" [class.budget-card-inactive]="!item.isActive">
+          <div class="budget-card-top">
+            <div>
+              <h3>{{ item.categoryName }}</h3>
+              <p class="budget-period">{{ formatPeriod(item.startDate, item.endDate) }}</p>
+            </div>
+            <span class="active-badge" [class.inactive-badge]="!item.isActive">
+              {{ item.isActive ? 'Đang áp dụng' : 'Tạm ngưng' }}
+            </span>
+          </div>
+
+          <div class="budget-amounts">
+            <div>
+              <span>Hạn mức</span>
+              <strong>{{ item.budgetAmount | currencyVnd }}</strong>
+            </div>
+            <div>
+              <span>Đã chi</span>
+              <strong>{{ item.actualExpense | currencyVnd }}</strong>
+            </div>
+            <div>
+              <span>Còn lại</span>
+              <strong [class.over-amount]="item.remainingAmount < 0">
+                {{ item.remainingAmount | currencyVnd }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="budget-card-actions">
+            <button type="button" class="action-btn" (click)="onOpenEditModal(item)">
+              <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+              <span>Sửa</span>
+            </button>
+            <button
+              type="button"
+              class="action-btn"
+              [disabled]="isProcessingAction()"
+              (click)="onToggleBudgetStatus(item)"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ item.isActive ? 'pause_circle' : 'play_circle' }}
+              </span>
+              <span>{{ item.isActive ? 'Ngừng' : 'Bật lại' }}</span>
+            </button>
+            <button type="button" class="action-btn danger-btn" (click)="onRequestDelete(item)">
+              <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+              <span>Xóa</span>
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  @if (isFormOpen()) {
+    <app-budget-form
+      [categories]="categories()"
+      [editingBudget]="editingBudget()"
+      (saved)="onFormSaved()"
+      (cancelled)="onFormCancelled()"
+    />
+  }
+
+  @if (deletingBudget(); as target) {
+    <div class="confirm-backdrop" (click)="onCancelDelete()">
+      <div
+        class="confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-budget-title"
+        (click)="$event.stopPropagation()"
+      >
+        <h2 id="delete-budget-title">Xóa ngân sách "{{ target.categoryName }}"?</h2>
+        <p>
+          Ngân sách cho kỳ {{ formatPeriod(target.startDate, target.endDate) }} sẽ bị xóa khỏi danh
+          sách. Lịch sử giao dịch đã ghi nhận hoàn toàn không bị ảnh hưởng.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-cancel" (click)="onCancelDelete()">Hủy</button>
+          <button
+            type="button"
+            class="btn-delete"
+            [disabled]="isProcessingAction()"
+            (click)="onConfirmDelete()"
+          >
+            {{ isProcessingAction() ? 'Đang xóa...' : 'Xác nhận xóa' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</section>

@@ -1,0 +1,89 @@
+<article
+  class="progress-card"
+  [class.progress-card-compact]="compact()"
+  [class.progress-card-inactive]="!budget().isActive"
+>
+  <header class="progress-card-head">
+    <div class="progress-title-group">
+      <h3>{{ budget().categoryName || 'Danh mục #' + budget().categoryId }}</h3>
+      <p class="progress-period">{{ formatPeriod(budget().startDate, budget().endDate) }}</p>
+    </div>
+
+    <div class="badge-stack">
+      @if (!budget().isActive) {
+        <span class="inactive-pill">Tạm ngưng</span>
+      }
+      <span class="status-badge" [class]="'status-' + statusInfo().tone">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ statusInfo().icon }}</span>
+        <span>{{ statusInfo().label }}</span>
+      </span>
+    </div>
+  </header>
+
+  <div class="progress-meter-wrap">
+    <div class="progress-meter-labels">
+      <span>Tiến độ sử dụng</span>
+      <strong class="pct-value" [class]="'pct-' + statusInfo().tone">{{ displayPercentage() }}%</strong>
+    </div>
+    <div
+      class="progress-track"
+      role="progressbar"
+      aria-label="Tiến độ sử dụng ngân sách"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-valuenow]="displayPercentage()"
+    >
+      <div
+        class="progress-fill"
+        [class]="'fill-' + statusInfo().tone"
+        [style.width.%]="clampedPercentage()"
+      ></div>
+    </div>
+  </div>
+
+  <div class="progress-metrics">
+    <div>
+      <span>Đã chi</span>
+      <strong>{{ budget().actualExpense | currencyVnd }}</strong>
+    </div>
+    <div>
+      <span>Hạn mức</span>
+      <strong>{{ budget().budgetAmount | currencyVnd }}</strong>
+    </div>
+    <div>
+      <span>{{ isOverBudget() ? 'Đã vượt' : 'Còn lại' }}</span>
+      <strong [class.over-value]="isOverBudget()">
+        {{ absoluteRemaining() | currencyVnd }}
+      </strong>
+    </div>
+  </div>
+
+  @if (!compact()) {
+    <footer class="progress-actions">
+      <button type="button" class="action-btn" [disabled]="disabled()" (click)="edit.emit(budget())">
+        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+        <span>Sửa</span>
+      </button>
+      <button
+        type="button"
+        class="action-btn"
+        [disabled]="disabled()"
+        (click)="toggleStatus.emit(budget())"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">
+          {{ budget().isActive ? 'pause_circle' : 'play_circle' }}
+        </span>
+        <span>{{ budget().isActive ? 'Ngừng' : 'Bật lại' }}</span>
+      </button>
+      <button
+        type="button"
+        class="action-btn danger-btn"
+        [disabled]="disabled()"
+        (click)="remove.emit(budget())"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+        <span>Xóa</span>
+      </button>
+    </footer>
+  }
+</article>

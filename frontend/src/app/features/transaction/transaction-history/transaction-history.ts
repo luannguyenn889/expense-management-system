@@ -18,6 +18,7 @@ import {
   TransactionType,
 } from '../../../core/models/transaction.model';
 import { Wallet } from '../../../core/models/wallet.model';
+import { BudgetAlertStateService } from '../../../core/services/budget-alert-state.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { TransactionService } from '../../../core/services/transaction.service';
 import { WalletService } from '../../../core/services/wallet.service';
@@ -37,6 +38,7 @@ export class TransactionHistory implements OnInit {
   private readonly transactionService = inject(TransactionService);
   private readonly walletService = inject(WalletService);
   private readonly categoryService = inject(CategoryService);
+  private readonly budgetAlertState = inject(BudgetAlertStateService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -235,6 +237,7 @@ export class TransactionHistory implements OnInit {
             message: `Đã nạp ${created.amount.toLocaleString('vi-VN')} đ vào ví "${created.walletName ?? ''}".`,
           });
           this.refreshWalletsAndHistory(0);
+          this.budgetAlertState.refreshAlerts();
         },
         error: (error: unknown) =>
           this.feedback.set({
@@ -296,6 +299,7 @@ export class TransactionHistory implements OnInit {
             message: 'Đã cập nhật thông tin giao dịch và đồng bộ số dư ví.',
           });
           this.refreshWalletsAndHistory(this.page());
+          this.budgetAlertState.refreshAlerts();
         },
         error: (error: unknown) =>
           this.feedback.set({

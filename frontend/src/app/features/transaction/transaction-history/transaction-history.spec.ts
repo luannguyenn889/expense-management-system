@@ -8,6 +8,7 @@ import {
   TransactionPageResponse,
 } from '../../../core/models/transaction.model';
 import { Wallet } from '../../../core/models/wallet.model';
+import { BudgetAlertStateService } from '../../../core/services/budget-alert-state.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { TransactionService } from '../../../core/services/transaction.service';
 import { WalletService } from '../../../core/services/wallet.service';
@@ -103,6 +104,7 @@ describe('TransactionHistory Component', () => {
         { provide: TransactionService, useValue: transactionService },
         { provide: WalletService, useValue: walletService },
         { provide: CategoryService, useValue: categoryService },
+        { provide: BudgetAlertStateService, useValue: { refreshAlerts: vi.fn() } },
       ],
     });
 

@@ -67,6 +67,10 @@
     </div>
   }
 
+  @if (!isLoading() && activeAlerts().length > 0) {
+    <app-budget-alert-banner [alerts]="activeAlerts()" [showManageLink]="false" />
+  }
+
   @if (errorMessage()) {
     <div class="budget-error" role="alert">
       <span>{{ errorMessage() }}</span>
@@ -106,56 +110,13 @@
   } @else {
     <div class="budget-grid">
       @for (item of filteredBudgets(); track item.budgetId) {
-        <article class="budget-card" [class.budget-card-inactive]="!item.isActive">
-          <div class="budget-card-top">
-            <div>
-              <h3>{{ item.categoryName }}</h3>
-              <p class="budget-period">{{ formatPeriod(item.startDate, item.endDate) }}</p>
-            </div>
-            <span class="active-badge" [class.inactive-badge]="!item.isActive">
-              {{ item.isActive ? 'Đang áp dụng' : 'Tạm ngưng' }}
-            </span>
-          </div>
-
-          <div class="budget-amounts">
-            <div>
-              <span>Hạn mức</span>
-              <strong>{{ item.budgetAmount | currencyVnd }}</strong>
-            </div>
-            <div>
-              <span>Đã chi</span>
-              <strong>{{ item.actualExpense | currencyVnd }}</strong>
-            </div>
-            <div>
-              <span>Còn lại</span>
-              <strong [class.over-amount]="item.remainingAmount < 0">
-                {{ item.remainingAmount | currencyVnd }}
-              </strong>
-            </div>
-          </div>
-
-          <div class="budget-card-actions">
-            <button type="button" class="action-btn" (click)="onOpenEditModal(item)">
-              <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-              <span>Sửa</span>
-            </button>
-            <button
-              type="button"
-              class="action-btn"
-              [disabled]="isProcessingAction()"
-              (click)="onToggleBudgetStatus(item)"
-            >
-              <span class="material-symbols-outlined" aria-hidden="true">
-                {{ item.isActive ? 'pause_circle' : 'play_circle' }}
-              </span>
-              <span>{{ item.isActive ? 'Ngừng' : 'Bật lại' }}</span>
-            </button>
-            <button type="button" class="action-btn danger-btn" (click)="onRequestDelete(item)">
-              <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-              <span>Xóa</span>
-            </button>
-          </div>
-        </article>
+        <app-budget-progress-card
+          [budget]="item"
+          [disabled]="isProcessingAction()"
+          (edit)="onOpenEditModal($event)"
+          (toggleStatus)="onToggleBudgetStatus($event)"
+          (remove)="onRequestDelete($event)"
+        />
       }
     </div>
   }

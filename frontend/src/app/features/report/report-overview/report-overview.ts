@@ -11,18 +11,22 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin, Subject, takeUntil } from 'rxjs';
 import {
   CashflowPoint,
+  FinancialCategorySummary,
   IncomeExpenseComparison,
   ReportPeriodType,
 } from '../../../core/models/report.model';
+import { Category } from '../../../core/models/category.model';
 import { Wallet } from '../../../core/models/wallet.model';
+import { CategoryService } from '../../../core/services/category.service';
 import { ReportService } from '../../../core/services/report.service';
 import { WalletService } from '../../../core/services/wallet.service';
 import { getErrorMessage } from '../../../core/utils/error-message.util';
 import { CashflowChart } from '../cashflow-chart/cashflow-chart';
+import { CategoryExpenseChart } from '../category-expense-chart/category-expense-chart';
 
 @Component({
   selector: 'app-report-overview',
-  imports: [CashflowChart],
+  imports: [CashflowChart, CategoryExpenseChart],
   templateUrl: './report-overview.html',
   styleUrl: './report-overview.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +34,7 @@ import { CashflowChart } from '../cashflow-chart/cashflow-chart';
 export class ReportOverview implements OnInit {
   private readonly reportService = inject(ReportService);
   private readonly walletService = inject(WalletService);
+  private readonly categoryService = inject(CategoryService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly cancelLoad$ = new Subject<void>();
@@ -59,6 +64,8 @@ export class ReportOverview implements OnInit {
 
   protected readonly cashflowPoints = signal<CashflowPoint[]>([]);
   protected readonly comparison = signal<IncomeExpenseComparison | null>(null);
+  protected readonly categoryStats = signal<FinancialCategorySummary[]>([]);
+  protected readonly expenseCategories = signal<Category[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal('');
 
@@ -87,6 +94,14 @@ export class ReportOverview implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (wallets) => this.wallets.set(wallets),
+        error: () => undefined,
+      });
+
+    this.categoryService
+      .getCategories('EXPENSE')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (categories) => this.expenseCategories.set(categories),
         error: () => undefined,
       });
 
@@ -121,6 +136,13 @@ export class ReportOverview implements OnInit {
         month: period === 'MONTH' ? month : undefined,
         quarter: period === 'QUARTER' ? quarter : undefined,
       }),
+      categoryStats: this.reportService.getCategoryStats({
+        walletId,
+        period,
+        year,
+        month: period === 'MONTH' ? month : undefined,
+        quarter: period === 'QUARTER' ? quarter : undefined,
+      }),
       trend: this.reportService.getMonthlyCashflowTrend(monthsCount, walletId, anchorDate),
     })
       .pipe(
@@ -129,8 +151,9 @@ export class ReportOverview implements OnInit {
         finalize(() => this.isLoading.set(false)),
       )
       .subscribe({
-        next: ({ comparison, trend }) => {
+        next: ({ comparison, categoryStats, trend }) => {
           this.comparison.set(comparison);
+          this.categoryStats.set(categoryStats);
           this.cashflowPoints.set(trend);
         },
         error: (error: unknown) =>

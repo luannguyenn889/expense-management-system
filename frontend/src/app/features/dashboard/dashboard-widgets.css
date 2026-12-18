@@ -315,6 +315,19 @@
   line-height: 1.5;
 }
 
+.dashboard-charts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: start;
+  gap: 16px;
+}
+
+@media (max-width: 1080px) {
+  .dashboard-charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .summary-skeleton {
     animation: none;

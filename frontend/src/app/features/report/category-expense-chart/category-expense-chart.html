@@ -1,0 +1,161 @@
+<article class="cat-chart-card" aria-labelledby="category-chart-title">
+  <header class="cat-chart-header">
+    <div>
+      <h2 id="category-chart-title">Chi tiêu theo danh mục</h2>
+      <p class="cat-chart-subtitle">
+        {{ periodLabel() || 'Cơ cấu tỷ trọng chi tiêu từng danh mục' }}
+      </p>
+    </div>
+
+    <div class="mode-switch" role="group" aria-label="Kiểu biểu đồ danh mục">
+      <button
+        type="button"
+        class="mode-btn"
+        [class.active]="viewMode() === 'donut'"
+        [attr.aria-pressed]="viewMode() === 'donut'"
+        (click)="onSetViewMode('donut')"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">donut_large</span>
+        <span>Tròn</span>
+      </button>
+      <button
+        type="button"
+        class="mode-btn"
+        [class.active]="viewMode() === 'bar'"
+        [attr.aria-pressed]="viewMode() === 'bar'"
+        (click)="onSetViewMode('bar')"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">align_horizontal_left</span>
+        <span>Thanh</span>
+      </button>
+    </div>
+  </header>
+
+  @if (isLoading()) {
+    <div class="cat-skeleton" role="status" aria-busy="true" aria-label="Đang tải biểu đồ danh mục">
+      <div class="cat-skeleton-ring"></div>
+      <div class="cat-skeleton-bars">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="cat-error" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+      <span>{{ errorMessage() }}</span>
+      <button type="button" (click)="retry.emit()">Thử lại</button>
+    </div>
+  } @else if (segments().length === 0) {
+    <div class="cat-empty">
+      <span class="material-symbols-outlined" aria-hidden="true">pie_chart</span>
+      <strong>Chưa có khoản chi tiêu nào</strong>
+      <p>Danh mục sẽ hiển thị tỷ trọng ngay khi bạn ghi nhận giao dịch chi tiêu trong kỳ.</p>
+    </div>
+  } @else {
+    <div class="cat-chart-body">
+      @if (viewMode() === 'donut') {
+        <div class="donut-wrap" (mouseleave)="onClearActiveSegment()">
+          <svg
+            class="donut-svg"
+            viewBox="0 0 180 180"
+            role="img"
+            aria-label="Biểu đồ tròn phân bổ chi tiêu theo danh mục"
+          >
+            <circle cx="90" cy="90" r="66" class="donut-track" />
+            @for (seg of segments(); track seg.categoryName) {
+              <circle
+                cx="90"
+                cy="90"
+                r="66"
+                class="donut-slice"
+                [class.donut-slice-active]="activeIndex() === seg.index"
+                [attr.stroke]="seg.color"
+                [attr.stroke-dasharray]="seg.dashArray"
+                [attr.stroke-dashoffset]="seg.dashOffset"
+                tabindex="0"
+                role="button"
+                [attr.aria-label]="
+                  seg.categoryName + ': ' + (seg.totalAmount | currencyVnd) + ' (' + seg.percentage + '%)'
+                "
+                (mouseenter)="onActivateSegment(seg.index)"
+                (focus)="onActivateSegment(seg.index)"
+                (blur)="onClearActiveSegment()"
+              />
+            }
+          </svg>
+
+          <div class="donut-center">
+            @if (activeSegment(); as hovered) {
+              <span class="center-label">{{ hovered.categoryName }}</span>
+              <strong class="center-value">{{ hovered.totalAmount | currencyVnd }}</strong>
+              <small class="center-pct">{{ hovered.percentage }}%</small>
+            } @else {
+              <span class="center-label">Tổng chi tiêu</span>
+              <strong class="center-value">{{ totalExpense() | currencyVnd }}</strong>
+              <small class="center-pct">{{ segments().length }} danh mục</small>
+            }
+          </div>
+        </div>
+      }
+
+      <ul class="cat-legend-list" [class.cat-legend-full]="viewMode() === 'bar'">
+        @for (seg of segments(); track seg.categoryName) {
+          <li
+            class="cat-legend-item"
+            [class.cat-legend-active]="activeIndex() === seg.index"
+            tabindex="0"
+            (mouseenter)="onActivateSegment(seg.index)"
+            (mouseleave)="onClearActiveSegment()"
+            (focus)="onActivateSegment(seg.index)"
+            (blur)="onClearActiveSegment()"
+          >
+            <div class="legend-top-row">
+              <span class="legend-name-wrap">
+                <i class="legend-dot" [style.background]="seg.color" aria-hidden="true"></i>
+                <strong>{{ seg.categoryName }}</strong>
+                <small>({{ seg.transactionCount }} GD)</small>
+              </span>
+              <span class="legend-amount-wrap">
+                <strong>{{ seg.totalAmount | currencyVnd }}</strong>
+                <span class="legend-pct">{{ seg.percentage }}%</span>
+              </span>
+            </div>
+            <div class="legend-bar-track" aria-hidden="true">
+              <div
+                class="legend-bar-fill"
+                [style.width.%]="seg.percentage > 100 ? 100 : seg.percentage"
+                [style.background]="seg.color"
+              ></div>
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  @if (!isLoading() && !errorMessage() && zeroSpendCategories().length > 0) {
+    <div class="zero-categories-box">
+      <button
+        type="button"
+        class="zero-toggle-btn"
+        [attr.aria-expanded]="showZeroCategories()"
+        (click)="onToggleZeroCategories()"
+      >
+        <span>Danh mục chưa có chi tiêu ({{ zeroSpendCategories().length }})</span>
+        <span class="material-symbols-outlined" aria-hidden="true">
+          {{ showZeroCategories() ? 'expand_less' : 'expand_more' }}
+        </span>
+      </button>
+
+      @if (showZeroCategories()) {
+        <ul class="zero-list">
+          @for (cat of zeroSpendCategories(); track cat.categoryId) {
+            <li>
+              <span>{{ cat.categoryName }}</span>
+              <span>0 đ (0%)</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</article>

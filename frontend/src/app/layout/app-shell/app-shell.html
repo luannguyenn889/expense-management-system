@@ -85,9 +85,56 @@
           Tháng này
           <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
         </button>
-        <button class="icon-button notification-button" type="button" disabled aria-label="Thông báo">
-          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
-        </button>
+        <div class="notification-wrap">
+          <button
+            class="icon-button notification-button"
+            type="button"
+            aria-label="Cảnh báo ngân sách"
+            [attr.aria-expanded]="isAlertsOpen()"
+            (click)="onToggleAlerts()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+            @if (alertCount() > 0) {
+              <span class="notification-badge">{{ alertCount() }}</span>
+            }
+          </button>
+
+          @if (isAlertsOpen()) {
+            <div class="alerts-popover" role="region" aria-label="Danh sách cảnh báo ngân sách">
+              <div class="alerts-popover-head">
+                <strong>Cảnh báo ngân sách</strong>
+                <span>{{ alertCount() }} mục</span>
+              </div>
+
+              @if (enrichedAlerts().length === 0) {
+                <p class="alerts-empty">Tất cả ngân sách đang trong giới hạn an toàn.</p>
+              } @else {
+                <ul class="alerts-popover-list">
+                  @for (alert of enrichedAlerts(); track alert.budgetId) {
+                    <li>
+                      <span
+                        class="alert-dot"
+                        [class.alert-dot-exceeded]="alert.warningStatus === 'EXCEEDED'"
+                        aria-hidden="true"
+                      ></span>
+                      <div class="alert-item-copy">
+                        <strong>{{ alert.categoryName }}</strong>
+                        <small>
+                          {{ alert.warningStatus === 'EXCEEDED' ? 'Vượt hạn mức' : 'Gần hạn mức' }} ·
+                          {{ alert.usagePercentage }}%
+                        </small>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              }
+
+              <a class="alerts-popover-link" routerLink="/budgets" (click)="onCloseAlerts()">
+                Xem quản lý ngân sách
+              </a>
+            </div>
+          }
+        </div>
         <a class="topbar-primary" routerLink="/wallets">
           <span class="material-symbols-outlined" aria-hidden="true">add</span>
           Thêm ví mới

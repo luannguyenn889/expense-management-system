@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { BudgetUsage } from '../../../core/models/budget.model';
@@ -58,6 +59,7 @@ describe('BudgetList', () => {
     await TestBed.configureTestingModule({
       imports: [BudgetList],
       providers: [
+        provideRouter([]),
         { provide: BudgetService, useValue: budgetService },
         { provide: CategoryService, useValue: categoryService },
       ],
@@ -66,7 +68,7 @@ describe('BudgetList', () => {
     const fixture = TestBed.createComponent(BudgetList);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.budget-card').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.progress-card').length).toBe(2);
     expect(fixture.nativeElement.textContent).toContain('Ăn uống');
     expect(fixture.nativeElement.textContent).toContain('Mua sắm');
 
@@ -76,7 +78,7 @@ describe('BudgetList', () => {
     statusBtns[1].click(); // ACTIVE
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.budget-card').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.progress-card').length).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('Ăn uống');
 
     statusBtns[0].click(); // ALL
@@ -89,13 +91,13 @@ describe('BudgetList', () => {
     searchInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.budget-card').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.progress-card').length).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('Mua sắm');
   });
 
   it('should toggle status and delete budget after confirmation', async () => {
     const budgetService = {
-      getBudgetUsages: vi.fn().mockReturnValue(of([sampleUsages[0]])),
+      getBudgetUsages: vi.fn().mockReturnValue(of([{ ...sampleUsages[0], usagePercentage: 85, warningStatus: 'NEAR_LIMIT' }])),
       getBudgetAlerts: vi.fn().mockReturnValue(of([])),
       updateBudgetStatus: vi.fn().mockReturnValue(of({ ...sampleUsages[0], isActive: false })),
       deleteBudget: vi.fn().mockReturnValue(of(void 0)),
@@ -107,6 +109,7 @@ describe('BudgetList', () => {
     await TestBed.configureTestingModule({
       imports: [BudgetList],
       providers: [
+        provideRouter([]),
         { provide: BudgetService, useValue: budgetService },
         { provide: CategoryService, useValue: categoryService },
       ],
@@ -114,6 +117,8 @@ describe('BudgetList', () => {
 
     const fixture = TestBed.createComponent(BudgetList);
     fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.alert-banner')).not.toBeNull();
 
     const actionBtns = fixture.nativeElement.querySelectorAll(
       '.action-btn',

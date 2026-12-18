@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, of, Subject, takeUntil } from 'rxjs';
+import { BudgetUsage } from '../../core/models/budget.model';
 import {
   CashflowPoint,
   DashboardPeriodPreset,
@@ -21,6 +22,7 @@ import {
 import { Category } from '../../core/models/category.model';
 import { Transaction } from '../../core/models/transaction.model';
 import { Wallet } from '../../core/models/wallet.model';
+import { BudgetService } from '../../core/services/budget.service';
 import { CategoryService } from '../../core/services/category.service';
 import { ReportService } from '../../core/services/report.service';
 import { TransactionService } from '../../core/services/transaction.service';
@@ -28,12 +30,22 @@ import { WalletService } from '../../core/services/wallet.service';
 import { getErrorMessage } from '../../core/utils/error-message.util';
 import { getWalletTypeIcon, getWalletTypeLabel } from '../../core/utils/wallet-type.util';
 import { CurrencyVndPipe } from '../../shared/pipes/currency-vnd.pipe';
+import { BudgetAlertBanner } from '../budget/budget-alert-banner/budget-alert-banner';
+import { BudgetProgressCard } from '../budget/budget-progress-card/budget-progress-card';
 import { CashflowChart } from '../report/cashflow-chart/cashflow-chart';
 import { CategoryExpenseChart } from '../report/category-expense-chart/category-expense-chart';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [CurrencyVndPipe, RouterLink, ReactiveFormsModule, CashflowChart, CategoryExpenseChart],
+  imports: [
+    CurrencyVndPipe,
+    RouterLink,
+    ReactiveFormsModule,
+    CashflowChart,
+    CategoryExpenseChart,
+    BudgetAlertBanner,
+    BudgetProgressCard,
+  ],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css', './dashboard-widgets.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,6 +56,7 @@ export class Dashboard implements OnInit {
   private readonly reportService = inject(ReportService);
   private readonly transactionService = inject(TransactionService);
   private readonly categoryService = inject(CategoryService);
+  private readonly budgetService = inject(BudgetService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly cancelOverview$ = new Subject<void>();
@@ -64,6 +77,7 @@ export class Dashboard implements OnInit {
   protected readonly isCashflowLoading = signal(true);
   protected readonly cashflowErrorMessage = signal('');
   protected readonly expenseCategories = signal<Category[]>([]);
+  protected readonly budgetUsages = signal<BudgetUsage[]>([]);
 
   protected readonly selectedPeriod = signal<DashboardPeriodPreset>('THIS_MONTH');
   protected readonly selectedWalletId = signal<number | null>(null);
@@ -124,6 +138,31 @@ export class Dashboard implements OnInit {
     ),
   );
 
+  protected readonly topBudgetPreviews = computed<BudgetUsage[]>(() => {
+    const names = new Map<number, string>();
+    for (const cat of this.expenseCategories()) {
+      names.set(cat.categoryId, cat.categoryName);
+    }
+    const rank = (status: BudgetUsage['warningStatus']) =>
+      status === 'EXCEEDED' ? 0 : status === 'NEAR_LIMIT' ? 1 : 2;
+
+    return this.budgetUsages()
+      .filter((item) => item.isActive)
+      .map((item) => ({
+        ...item,
+        categoryName: item.categoryName || names.get(item.categoryId) || `Danh mục #${item.categoryId}`,
+      }))
+      .sort(
+        (a, b) =>
+          rank(a.warningStatus) - rank(b.warningStatus) || b.usagePercentage - a.usagePercentage,
+      )
+      .slice(0, 3);
+  });
+
+  protected readonly budgetAlerts = computed<BudgetUsage[]>(() =>
+    this.topBudgetPreviews().filter((item) => item.warningStatus !== 'NORMAL'),
+  );
+
   protected readonly expenseRatio = computed<number | null>(() => {
     const income = this.totalIncome();
     if (income <= 0) {
@@ -163,8 +202,19 @@ export class Dashboard implements OnInit {
   ngOnInit(): void {
     this.loadWallets();
     this.loadExpenseCategories();
+    this.loadBudgetPreviews();
     this.loadOverviewData();
     this.loadCashflowPreview();
+  }
+
+  protected loadBudgetPreviews(): void {
+    this.budgetService
+      .getBudgetUsages()
+      .pipe(
+        catchError(() => of([] as BudgetUsage[])),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((usages) => this.budgetUsages.set(usages ?? []));
   }
 
   protected loadExpenseCategories(): void {

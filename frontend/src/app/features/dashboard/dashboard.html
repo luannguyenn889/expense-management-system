@@ -84,6 +84,10 @@
     </div>
   }
 
+  @if (budgetAlerts().length > 0) {
+    <app-budget-alert-banner [alerts]="budgetAlerts()" />
+  }
+
   <section class="summary-grid" aria-label="Chỉ số tài chính tổng quan" [attr.aria-busy]="isLoading()">
     <article class="summary-card income-card">
       <div class="summary-topline">
@@ -299,4 +303,25 @@
       (retry)="loadOverviewData()"
     />
   </div>
+
+  @if (topBudgetPreviews().length > 0) {
+    <section class="dashboard-panel" aria-labelledby="dashboard-budgets-title">
+      <div class="panel-title-row">
+        <div>
+          <h2 id="dashboard-budgets-title">Tiến độ hạn mức ngân sách</h2>
+          <p>Theo dõi các danh mục đang áp dụng hạn mức chi tiêu</p>
+        </div>
+        <a routerLink="/budgets">
+          Quản lý ngân sách
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+
+      <div class="dashboard-budget-grid">
+        @for (item of topBudgetPreviews(); track item.budgetId) {
+          <app-budget-progress-card [budget]="item" [compact]="true" />
+        }
+      </div>
+    </section>
+  }
 </section>

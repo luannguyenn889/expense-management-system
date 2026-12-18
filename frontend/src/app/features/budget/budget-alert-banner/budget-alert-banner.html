@@ -1,0 +1,43 @@
+@if (alerts().length > 0) {
+  <section
+    class="alert-banner"
+    [class.alert-banner-danger]="hasExceeded()"
+    [attr.role]="hasExceeded() ? 'alert' : 'status'"
+    aria-label="Cảnh báo hạn mức ngân sách"
+  >
+    <div class="alert-banner-main">
+      <span class="alert-banner-icon material-symbols-outlined" aria-hidden="true">
+        {{ hasExceeded() ? 'gpp_maybe' : 'warning' }}
+      </span>
+      <div class="alert-banner-copy">
+        <strong>
+          @if (exceededCount() > 0 && nearLimitCount() > 0) {
+            Có {{ exceededCount() }} ngân sách vượt hạn mức và {{ nearLimitCount() }} ngân sách gần
+            đạt ngưỡng
+          } @else if (exceededCount() > 0) {
+            Có {{ exceededCount() }} ngân sách đã vượt hạn mức chi tiêu
+          } @else {
+            Có {{ nearLimitCount() }} ngân sách đang gần đạt ngưỡng cảnh báo
+          }
+        </strong>
+        <div class="alert-chips">
+          @for (item of alerts(); track item.budgetId) {
+            <span
+              class="alert-chip"
+              [class.alert-chip-exceeded]="item.warningStatus === 'EXCEEDED'"
+            >
+              {{ resolveCategoryName(item) }} ({{ item.usagePercentage }}%)
+            </span>
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (showManageLink()) {
+      <a class="alert-manage-link" routerLink="/budgets">
+        <span>Xem chi tiết</span>
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+      </a>
+    }
+  </section>
+}

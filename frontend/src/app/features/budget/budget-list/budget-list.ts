@@ -16,11 +16,13 @@ import { BudgetService } from '../../../core/services/budget.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { getErrorMessage } from '../../../core/utils/error-message.util';
 import { CurrencyVndPipe } from '../../../shared/pipes/currency-vnd.pipe';
+import { BudgetAlertBanner } from '../budget-alert-banner/budget-alert-banner';
 import { BudgetForm } from '../budget-form/budget-form';
+import { BudgetProgressCard } from '../budget-progress-card/budget-progress-card';
 
 @Component({
   selector: 'app-budget-list',
-  imports: [CurrencyVndPipe, BudgetForm],
+  imports: [CurrencyVndPipe, BudgetForm, BudgetProgressCard, BudgetAlertBanner],
   templateUrl: './budget-list.html',
   styleUrl: './budget-list.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +85,12 @@ export class BudgetList implements OnInit {
     this.enrichedBudgets()
       .filter((item) => item.isActive)
       .reduce((sum, item) => sum + item.budgetAmount, 0),
+  );
+
+  protected readonly activeAlerts = computed(() =>
+    this.enrichedBudgets().filter(
+      (item) => item.isActive && item.warningStatus !== 'NORMAL',
+    ),
   );
 
   ngOnInit(): void {

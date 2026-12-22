@@ -355,6 +355,8 @@ describe('CNTT46-74: E2E Automation Test - Dashboard Tổng Quan Tài Chính', (
     cy.wait('@getCustomSummary');
 
     cy.get('.income-card .summary-value').should('contain.text', '15.000.000');
+    cy.get('.income-card .summary-footnote').should('contain.text', '01/10/2026 – 31/10/2026');
+    cy.get('.transactions-preview').should('contain.text', '01/10/2026 – 31/10/2026');
   });
 
   // TC_DB_06

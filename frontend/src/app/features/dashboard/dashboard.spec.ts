@@ -196,4 +196,148 @@ describe('Dashboard', () => {
     expect(fixture.nativeElement.querySelector('.period-empty-callout')).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Chưa có giao dịch thu/chi');
   });
+
+  it('should update active period label when applying a valid custom date range', async () => {
+    // 1. Arrange (Given)
+    const walletService = { getWallets: vi.fn().mockReturnValue(of(createWallets())) };
+    const reportService = {
+      getFinancialSummary: vi.fn().mockReturnValue(of(createSummary())),
+      getMonthlyCashflowTrend: vi.fn().mockReturnValue(of([])),
+      getIncomeExpenseComparison: vi.fn().mockReturnValue(of(null)),
+    };
+    const transactionService = {
+      getTransactions: vi.fn().mockReturnValue(
+        of({ items: [], page: 0, size: 5, totalElements: 0, totalPages: 0 }),
+      ),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [Dashboard],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: ReportService, useValue: reportService },
+        { provide: TransactionService, useValue: transactionService },
+        { provide: CategoryService, useValue: { getCategories: vi.fn().mockReturnValue(of([])) } },
+        { provide: BudgetService, useValue: { getBudgetUsages: vi.fn().mockReturnValue(of([])) } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+
+    // 2. Act (When)
+    const periodTabs = fixture.nativeElement.querySelectorAll(
+      '.period-tab',
+    ) as NodeListOf<HTMLButtonElement>;
+    periodTabs[4].click();
+    fixture.detectChanges();
+
+    const fromInput = fixture.nativeElement.querySelector(
+      'input[formControlName="fromDate"]',
+    ) as HTMLInputElement;
+    const toInput = fixture.nativeElement.querySelector(
+      'input[formControlName="toDate"]',
+    ) as HTMLInputElement;
+    fromInput.value = '2026-01-01';
+    fromInput.dispatchEvent(new Event('input'));
+    toInput.value = '2026-01-15';
+    toInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    // 3. Assert (Then) - before clicking Apply, label should not reflect unapplied draft dates
+    expect(
+      fixture.nativeElement.querySelector('.income-card .summary-footnote')?.textContent,
+    ).not.toContain('01/01/2026 – 15/01/2026');
+
+    // 2. Act (When) - apply valid custom range
+    const applyBtn = fixture.nativeElement.querySelector('.range-apply-btn') as HTMLButtonElement;
+    applyBtn.click();
+    fixture.detectChanges();
+
+    // 3. Assert (Then)
+    expect(reportService.getFinancialSummary).toHaveBeenCalledTimes(2);
+    expect(reportService.getFinancialSummary.mock.calls[1][0]).toEqual({
+      walletId: null,
+      fromDate: '2026-01-01T00:00:00',
+      toDate: '2026-01-15T23:59:59',
+    });
+    expect(
+      fixture.nativeElement.querySelector('.income-card .summary-footnote')?.textContent,
+    ).toContain('01/01/2026 – 15/01/2026');
+    expect(fixture.nativeElement.querySelector('.transactions-preview')?.textContent).toContain(
+      '01/01/2026 – 15/01/2026',
+    );
+  });
+
+  it('should keep previous applied period label when custom date range is invalid', async () => {
+    // 1. Arrange (Given)
+    const walletService = { getWallets: vi.fn().mockReturnValue(of(createWallets())) };
+    const reportService = {
+      getFinancialSummary: vi.fn().mockReturnValue(of(createSummary())),
+      getMonthlyCashflowTrend: vi.fn().mockReturnValue(of([])),
+      getIncomeExpenseComparison: vi.fn().mockReturnValue(of(null)),
+    };
+    const transactionService = {
+      getTransactions: vi.fn().mockReturnValue(
+        of({ items: [], page: 0, size: 5, totalElements: 0, totalPages: 0 }),
+      ),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [Dashboard],
+      providers: [
+        provideRouter([]),
+        { provide: WalletService, useValue: walletService },
+        { provide: ReportService, useValue: reportService },
+        { provide: TransactionService, useValue: transactionService },
+        { provide: CategoryService, useValue: { getCategories: vi.fn().mockReturnValue(of([])) } },
+        { provide: BudgetService, useValue: { getBudgetUsages: vi.fn().mockReturnValue(of([])) } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+
+    const periodTabs = fixture.nativeElement.querySelectorAll(
+      '.period-tab',
+    ) as NodeListOf<HTMLButtonElement>;
+    periodTabs[4].click();
+    fixture.detectChanges();
+
+    const fromInput = fixture.nativeElement.querySelector(
+      'input[formControlName="fromDate"]',
+    ) as HTMLInputElement;
+    const toInput = fixture.nativeElement.querySelector(
+      'input[formControlName="toDate"]',
+    ) as HTMLInputElement;
+    fromInput.value = '2026-01-01';
+    fromInput.dispatchEvent(new Event('input'));
+    toInput.value = '2026-01-15';
+    toInput.dispatchEvent(new Event('input'));
+    (fixture.nativeElement.querySelector('.range-apply-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.income-card .summary-footnote')?.textContent,
+    ).toContain('01/01/2026 – 15/01/2026');
+    expect(reportService.getFinancialSummary).toHaveBeenCalledTimes(2);
+
+    // 2. Act (When) - submit invalid range where fromDate > toDate
+    fromInput.value = '2026-02-20';
+    fromInput.dispatchEvent(new Event('input'));
+    toInput.value = '2026-02-05';
+    toInput.dispatchEvent(new Event('input'));
+    (fixture.nativeElement.querySelector('.range-apply-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    // 3. Assert (Then)
+    expect(fixture.nativeElement.querySelector('.range-error-text')?.textContent).toContain(
+      'Ngày bắt đầu không được sau ngày kết thúc.',
+    );
+    expect(reportService.getFinancialSummary).toHaveBeenCalledTimes(2);
+    expect(
+      fixture.nativeElement.querySelector('.income-card .summary-footnote')?.textContent,
+    ).toContain('01/01/2026 – 15/01/2026');
+  });
 });

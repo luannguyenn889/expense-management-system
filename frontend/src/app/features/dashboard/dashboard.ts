@@ -93,6 +93,10 @@ export class Dashboard implements OnInit {
     toDate: [this.getDefaultToDate(), [Validators.required]],
   });
 
+  protected readonly appliedCustomRange = signal<{ fromDate: string; toDate: string }>(
+    this.customRangeForm.getRawValue(),
+  );
+
   protected readonly isCustomPeriod = computed(() => this.selectedPeriod() === 'CUSTOM');
   protected readonly isLoading = computed(
     () => this.isWalletsLoading() || this.isOverviewLoading(),
@@ -174,7 +178,7 @@ export class Dashboard implements OnInit {
   protected readonly activePeriodLabel = computed(() => {
     const preset = this.selectedPeriod();
     if (preset === 'CUSTOM') {
-      const { fromDate, toDate } = this.customRangeForm.getRawValue();
+      const { fromDate, toDate } = this.appliedCustomRange();
       if (fromDate && toDate) {
         return `${this.formatDisplayDate(fromDate)} – ${this.formatDisplayDate(toDate)}`;
       }
@@ -350,6 +354,7 @@ export class Dashboard implements OnInit {
       return;
     }
     this.customRangeError.set('');
+    this.appliedCustomRange.set({ fromDate, toDate });
     this.loadOverviewData();
   }
 
@@ -378,7 +383,7 @@ export class Dashboard implements OnInit {
   private resolveDateRange(): { fromDate: string; toDate: string } | null {
     const preset = this.selectedPeriod();
     if (preset === 'CUSTOM') {
-      const { fromDate, toDate } = this.customRangeForm.getRawValue();
+      const { fromDate, toDate } = this.appliedCustomRange();
       if (!fromDate || !toDate || fromDate > toDate) {
         this.customRangeError.set('Khoảng thời gian tùy chọn chưa hợp lệ.');
         return null;

@@ -297,6 +297,33 @@ class BudgetServiceTest {
     }
 
     @Test
+    void getBudgetUsage_returnsNearLimitWarningAtExactlyOneHundredPercent() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L)
+                .budgetAmount(new BigDecimal("1000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .isActive(true)
+                .build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(walletRepository.findByUserId(7L)).thenReturn(List.of(
+                Wallet.builder().walletId(5L).userId(7L).build()
+        ));
+        when(transactionRepository.sumExpensesForBudget(
+                List.of(5L),
+                11L,
+                LocalDate.of(2026, 1, 1).atStartOfDay(),
+                LocalDate.of(2026, 1, 31).atTime(LocalTime.MAX)
+        )).thenReturn(new BigDecimal("1000000"));
+
+        BudgetUsageResponse result = budgetService.getBudgetUsage(7L, 21L);
+
+        assertThat(result.getWarningStatus()).isEqualTo("NEAR_LIMIT");
+        assertThat(result.getWarningThreshold()).isEqualByComparingTo("80");
+        assertThat(result.getRemainingAmount()).isEqualByComparingTo("0");
+    }
+
+    @Test
     void getBudgetUsage_returnsExceededWarningAboveLimit() {
         Budget budget = Budget.builder()
                 .budgetId(21L).userId(7L).categoryId(11L)

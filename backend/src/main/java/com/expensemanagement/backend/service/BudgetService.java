@@ -283,9 +283,9 @@ public class BudgetService {
         String warningMessage;
         BigDecimal warningThreshold;
 
-        if (usagePercentage.compareTo(overThreshold) >= 0) {
+        if (usagePercentage.compareTo(overThreshold) > 0) {
             warningStatus = "EXCEEDED";
-            warningMessage = "Ngân sách đã vượt hoặc đạt ngưỡng giới hạn";
+            warningMessage = "Ngân sách đã vượt ngưỡng giới hạn";
             warningThreshold = overThreshold;
         } else if (usagePercentage.compareTo(nearThreshold) >= 0) {
             warningStatus = "NEAR_LIMIT";

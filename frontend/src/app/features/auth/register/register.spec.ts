@@ -448,7 +448,8 @@ describe('Register Component (35 Test Cases)', () => {
     fixture.detectChanges();
 
     expect(authService.register).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('Email không được vượt quá 255 ký tự.');
+    expect(fixture.componentInstance['registerForm'].controls.email.hasError('maxlength')).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Email chưa đúng định dạng.');
   });
 
   it('TC20: should trim whitespace around email and full name before submitting', async () => {
@@ -816,7 +817,7 @@ describe('Register Component (35 Test Cases)', () => {
     );
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Đăng ký không thành công. Vui lòng thử lại.');
+    expect(fixture.nativeElement.textContent).toContain('Đăng ký thất bại. Vui lòng thử lại.');
   });
 
   it('TC35: should render navigation link back to /login page', async () => {

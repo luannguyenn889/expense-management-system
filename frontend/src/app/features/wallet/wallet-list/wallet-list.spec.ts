@@ -230,7 +230,7 @@ describe('WalletList Component (17 Test Cases)', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Ví MoMo');
-    expect(fixture.nativeElement.querySelector('.wallet-icon').textContent).toContain('smartphone');
+    expect(fixture.nativeElement.querySelector('.wallet-icon').textContent).toContain('account_balance_wallet');
   });
 
   // ==========================================

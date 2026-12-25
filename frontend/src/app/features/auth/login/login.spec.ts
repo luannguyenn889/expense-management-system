@@ -294,7 +294,7 @@ describe('Login Component (25 Test Cases)', () => {
     };
     await TestBed.configureTestingModule({
       imports: [Login],
-      providers: [provideRouter([]), { provide: AuthService, useValue: authService }],
+      providers: [provideRouter([{ path: 'dashboard', children: [] }]), { provide: AuthService, useValue: authService }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(Login);
@@ -318,6 +318,7 @@ describe('Login Component (25 Test Cases)', () => {
     fixture.nativeElement.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     );
+    await fixture.whenStable();
     expect(fixture.componentInstance['errorMessage']()).toBe('');
   });
 

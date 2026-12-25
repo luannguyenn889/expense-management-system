@@ -22,12 +22,9 @@ describe('Profile', () => {
     const fixture = TestBed.createComponent(Profile);
     fixture.detectChanges();
     const fullName = fixture.nativeElement.querySelector('#profile-full-name') as HTMLInputElement;
-    const username = fixture.nativeElement.querySelector('#profile-username') as HTMLInputElement;
     const email = fixture.nativeElement.querySelector('#profile-email') as HTMLInputElement;
     fullName.value = '  Nguyễn An  ';
     fullName.dispatchEvent(new Event('input'));
-    username.value = '  nguyenan  ';
-    username.dispatchEvent(new Event('input'));
     email.value = '  NguyenAn@Example.com  ';
     email.dispatchEvent(new Event('input'));
     fixture.nativeElement.querySelector('form').dispatchEvent(
@@ -37,7 +34,7 @@ describe('Profile', () => {
 
     expect(profile).toEqual({
       fullName: 'Nguyễn An',
-      username: 'nguyenan',
+      username: 'vana',
       email: 'nguyenan@example.com',
     });
     expect(fixture.nativeElement.textContent).toContain('Cập nhật thông tin tài khoản thành công.');

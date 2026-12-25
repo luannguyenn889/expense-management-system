@@ -194,6 +194,18 @@ public class BudgetService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy ngân sách hoặc bạn không có quyền truy cập"
                 ));
+        if (isActive && !Boolean.TRUE.equals(budget.getIsActive())
+                && budgetRepository.existsOverlappingBudgetExcludingId(
+                        userId,
+                        budget.getCategoryId(),
+                        budgetId,
+                        budget.getStartDate(),
+                        budget.getEndDate()
+                )) {
+            throw new DuplicateResourceException(
+                    "Không thể kích hoạt ngân sách vì danh mục này đã có ngân sách đang hoạt động trong khoảng thời gian trùng"
+            );
+        }
         budget.setIsActive(isActive);
         return mapToResponse(budgetRepository.save(budget));
     }
@@ -283,11 +295,16 @@ public class BudgetService {
         String warningMessage;
         BigDecimal warningThreshold;
 
-        if (usagePercentage.compareTo(overThreshold) > 0) {
+        BigDecimal actualExpensePercentage = actualExpense.multiply(new BigDecimal("100"));
+        BigDecimal overThresholdAmount = budget.getBudgetAmount().multiply(overThreshold);
+        BigDecimal nearThresholdAmount = budget.getBudgetAmount().multiply(nearThreshold);
+
+        if (remainingAmount.compareTo(BigDecimal.ZERO) < 0
+                || actualExpensePercentage.compareTo(overThresholdAmount) > 0) {
             warningStatus = "EXCEEDED";
             warningMessage = "Ngân sách đã vượt ngưỡng giới hạn";
             warningThreshold = overThreshold;
-        } else if (usagePercentage.compareTo(nearThreshold) >= 0) {
+        } else if (actualExpensePercentage.compareTo(nearThresholdAmount) >= 0) {
             warningStatus = "NEAR_LIMIT";
             warningMessage = "Ngân sách đang gần đạt ngưỡng cảnh báo";
             warningThreshold = nearThreshold;

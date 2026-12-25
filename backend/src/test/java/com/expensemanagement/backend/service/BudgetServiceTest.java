@@ -351,6 +351,32 @@ class BudgetServiceTest {
     }
 
     @Test
+    void getBudgetUsage_marksSmallOverageAsExceededEvenWhenDisplayedPercentageRoundsToOneHundred() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L)
+                .budgetAmount(new BigDecimal("10000000"))
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .isActive(true)
+                .build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(walletRepository.findByUserId(7L)).thenReturn(List.of(
+                Wallet.builder().walletId(5L).userId(7L).build()
+        ));
+        when(transactionRepository.sumExpensesForBudget(
+                List.of(5L), 11L,
+                LocalDate.of(2026, 1, 1).atStartOfDay(),
+                LocalDate.of(2026, 1, 31).atTime(LocalTime.MAX)
+        )).thenReturn(new BigDecimal("10000400"));
+
+        BudgetUsageResponse result = budgetService.getBudgetUsage(7L, 21L);
+
+        assertThat(result.getUsagePercentage()).isEqualByComparingTo("100.00");
+        assertThat(result.getRemainingAmount()).isEqualByComparingTo("-400");
+        assertThat(result.getWarningStatus()).isEqualTo("EXCEEDED");
+    }
+
+    @Test
     void getBudgetAlerts_returnsEachWarningOnlyOncePerBudget() {
         Budget nearBudget = Budget.builder()
                 .budgetId(21L).userId(7L).categoryId(11L)
@@ -400,6 +426,26 @@ class BudgetServiceTest {
         assertThat(budget.getIsActive()).isFalse();
         assertThat(result.getIsActive()).isFalse();
         verify(budgetRepository).save(budget);
+    }
+
+    @Test
+    void updateBudgetStatus_rejectsReactivationWhenAnotherActiveBudgetOverlaps() {
+        Budget budget = Budget.builder()
+                .budgetId(21L).userId(7L).categoryId(11L)
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 1, 31))
+                .isActive(false)
+                .build();
+        when(budgetRepository.findByBudgetIdAndUserId(21L, 7L)).thenReturn(Optional.of(budget));
+        when(budgetRepository.existsOverlappingBudgetExcludingId(
+                7L, 11L, 21L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31)
+        )).thenReturn(true);
+
+        assertThatThrownBy(() -> budgetService.updateBudgetStatus(7L, 21L, true))
+                .isInstanceOf(DuplicateResourceException.class)
+                .hasMessageContaining("Không thể kích hoạt ngân sách");
+        assertThat(budget.getIsActive()).isFalse();
+        verify(budgetRepository, never()).save(any(Budget.class));
     }
 
     @Test

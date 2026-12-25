@@ -357,6 +357,17 @@ class TransactionQueryServiceTest {
     }
 
     @Test
+    @DisplayName("CNTT46-72: User chưa có ví vẫn phải bị từ chối khi tham số kỳ không hợp lệ")
+    void getCategoryExpenseStats_whenNoWalletAndInvalidMonth_shouldRejectParametersFirst() {
+        assertThatThrownBy(() -> transactionQueryService.getCategoryExpenseStats(
+                1L, null, "MONTH", 2026, 13, null
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Tháng phải nằm trong khoảng");
+        verifyNoInteractions(walletRepository, transactionRepository);
+    }
+
+    @Test
     @DisplayName("CNTT46-72: Ví không thuộc user -> Ném ResourceNotFoundException")
     void getCategoryExpenseStats_whenWalletNotOwned_shouldThrowNotFound() {
         when(walletRepository.findByWalletIdAndUserId(10L, 1L)).thenReturn(Optional.empty());

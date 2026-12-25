@@ -204,6 +204,10 @@ public class TransactionQueryServiceImpl implements TransactionQueryService {
             throw new UnauthorizedException("Vui lòng đăng nhập để xem thống kê theo danh mục");
         }
 
+        LocalDateTime[] range = resolvePeriodRange(period, year, month, quarter);
+        LocalDateTime fromDate = range[0];
+        LocalDateTime toDate = range[1];
+
         List<Wallet> userWallets;
         if (walletId != null) {
             Wallet ownedWallet = walletRepository.findByWalletIdAndUserId(walletId, userId)
@@ -217,10 +221,6 @@ public class TransactionQueryServiceImpl implements TransactionQueryService {
         if (userWallets.isEmpty()) {
             return List.of();
         }
-
-        LocalDateTime[] range = resolvePeriodRange(period, year, month, quarter);
-        LocalDateTime fromDate = range[0];
-        LocalDateTime toDate = range[1];
 
         List<Long> walletIds = userWallets.stream().map(Wallet::getWalletId).toList();
         List<Object[]> categoryRows = transactionRepository.aggregateByCategoryAndType(

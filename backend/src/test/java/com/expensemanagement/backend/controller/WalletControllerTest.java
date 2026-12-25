@@ -333,7 +333,7 @@ class WalletControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/wallets với JSON sai cú pháp -> GlobalExceptionHandler bắt lỗi và trả về JSON có message")
+    @DisplayName("POST /api/v1/wallets với JSON sai cú pháp -> Trả về HTTP 400 với thông báo thân thiện")
     void createWallet_withMalformedJson_shouldReturnErrorResponse() throws Exception {
         // 1. Arrange (Given)
         String token = jwtTokenProvider.generateToken(1L);
@@ -343,9 +343,11 @@ class WalletControllerTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"walletName\": "))
-                .andExpect(status().is5xxServerError())
-                .andExpect(jsonPath("$.code").value(500))
-                .andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value(
+                        "Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra định dạng ngày và nội dung yêu cầu."
+                ));
     }
 
     // =========================================================================

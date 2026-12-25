@@ -375,7 +375,7 @@ public class TransactionQueryServiceImpl implements TransactionQueryService {
             return BigDecimal.ZERO.setScale(2);
         }
         return difference.multiply(ONE_HUNDRED)
-                .divide(previousValue, 2, RoundingMode.HALF_UP);
+                .divide(previousValue.abs(), 2, RoundingMode.HALF_UP);
     }
 
     private LocalDateTime[] resolveComparisonRanges(

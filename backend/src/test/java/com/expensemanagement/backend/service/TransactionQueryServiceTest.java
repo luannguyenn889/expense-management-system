@@ -404,6 +404,39 @@ class TransactionQueryServiceTest {
     }
 
     @Test
+    @DisplayName("CNTT46-73: Số dư ròng cải thiện từ âm sang dương phải có phần trăm tăng dương")
+    void getIncomeExpenseComparison_whenPreviousNetIsNegative_shouldCalculatePositiveChange() {
+        Wallet wallet = Wallet.builder()
+                .walletId(10L).userId(1L).balance(new BigDecimal("500000"))
+                .isActive(true).build();
+        LocalDateTime currentFrom = LocalDateTime.of(2026, 12, 1, 0, 0);
+        LocalDateTime currentTo = LocalDateTime.of(2026, 12, 31, 23, 59, 59, 999999999);
+        LocalDateTime previousFrom = LocalDateTime.of(2026, 11, 1, 0, 0);
+        LocalDateTime previousTo = LocalDateTime.of(2026, 11, 30, 23, 59, 59, 999999999);
+
+        when(walletRepository.findByUserId(1L)).thenReturn(List.of(wallet));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), currentFrom, currentTo))
+                .thenReturn(List.of(
+                        new Object[]{"INCOME", new BigDecimal("2000000"), 1L},
+                        new Object[]{"EXPENSE", new BigDecimal("1000000"), 1L}
+                ));
+        when(transactionRepository.aggregateTotalsByType(List.of(10L), previousFrom, previousTo))
+                .thenReturn(List.of(
+                        new Object[]{"INCOME", new BigDecimal("1000000"), 1L},
+                        new Object[]{"EXPENSE", new BigDecimal("2000000"), 1L}
+                ));
+
+        IncomeExpenseComparisonDTO result = transactionQueryService.getIncomeExpenseComparison(
+                1L, null, "MONTH", 2026, 12, null
+        );
+
+        assertThat(result.getPreviousNet()).isEqualByComparingTo("-1000000");
+        assertThat(result.getCurrentNet()).isEqualByComparingTo("1000000");
+        assertThat(result.getNetDifference()).isEqualByComparingTo("2000000");
+        assertThat(result.getNetChangePercentage()).isEqualByComparingTo("200.00");
+    }
+
+    @Test
     @DisplayName("CNTT46-73: Kỳ trước bằng 0 -> Không chia cho 0 và phần trăm trả về 0")
     void getIncomeExpenseComparison_whenPreviousPeriodIsZero_shouldAvoidDivisionByZero() {
         Wallet wallet = Wallet.builder()

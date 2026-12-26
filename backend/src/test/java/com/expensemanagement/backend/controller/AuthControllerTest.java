@@ -240,15 +240,17 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/auth/login với JSON sai cú pháp -> Trả về JSON lỗi có message")
+    @DisplayName("POST /api/v1/auth/login với JSON sai cú pháp -> Trả về HTTP 400 với message thân thiện")
     void login_withMalformedJsonBody_shouldReturnErrorResponse() throws Exception {
         // 1. Arrange, 2. Act & 3. Assert
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": "))
-                .andExpect(status().is5xxServerError())
-                .andExpect(jsonPath("$.code").value(500))
-                .andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value(
+                        "Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra định dạng ngày và nội dung yêu cầu."
+                ));
     }
 
     @Test

@@ -12,7 +12,7 @@ import java.util.Collections;
 @Component
 public class GoogleAuthVerifier {
 
-    public static final String GOOGLE_CLIENT_ID = "569426721711-6ub3hgomi74b201otif6cpe3oq53s5fj.apps.googleusercontent.com";
+    public static final String GOOGLE_CLIENT_ID = "755257389052-kfsgqllgov4ifukhojt1bvln69p1jdhe.apps.googleusercontent.com";
 
     private final GoogleIdTokenVerifier verifier;
 

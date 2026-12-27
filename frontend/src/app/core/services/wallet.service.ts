@@ -6,6 +6,7 @@ import { ApiResponse } from '../models/api-response.model';
 import { Wallet, WalletCreateRequest, WalletUpdateRequest } from '../models/wallet.model';
 import { unwrapApiResponse } from '../utils/api-response.util';
 
+@Injectable({ providedIn: 'root' })
 export class WalletService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
@@ -34,5 +35,3 @@ export class WalletService {
       .pipe(map(unwrapApiResponse));
   }
 }
-
-Injectable({ providedIn: 'root' })(WalletService);

@@ -1,0 +1,339 @@
+:host {
+  display: block;
+}
+
+.chart-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #e6eaf2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(40 51 77 / 3%);
+}
+
+.chart-header,
+.chart-controls,
+.mode-switch,
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.chart-header {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chart-header h2 {
+  margin: 0;
+  font: 700 15px 'Be Vietnam Pro', sans-serif;
+}
+
+.chart-subtitle {
+  margin: 4px 0 0;
+  color: #64728a;
+  font-size: 12px;
+}
+
+.chart-controls {
+  gap: 8px;
+}
+
+.mode-switch {
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #e4e8f1;
+  border-radius: 9px;
+  background: #f8faff;
+}
+
+.mode-btn,
+.table-toggle-btn {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #525f77;
+  cursor: pointer;
+  font: 600 12px 'Be Vietnam Pro', sans-serif;
+}
+
+.mode-btn.active {
+  background: #2864e8;
+  color: #fff;
+}
+
+.table-toggle-btn {
+  border: 1px solid #e4e8f1;
+  background: #fff;
+}
+
+.mode-btn .material-symbols-outlined,
+.table-toggle-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.comparison-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cmp-item {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid #edf0f7;
+  border-radius: 10px;
+  background: #fafcff;
+}
+
+.cmp-item span {
+  color: #5b6880;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cmp-item strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cmp-item small {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cmp-income,
+.delta-up {
+  color: #137a55;
+}
+
+.cmp-expense,
+.delta-down {
+  color: #be2626;
+}
+
+.chart-legend {
+  gap: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #41506b;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+.swatch-income {
+  background: #16a34a;
+}
+
+.swatch-expense {
+  background: #e11d48;
+}
+
+.chart-stage {
+  position: relative;
+}
+
+.cashflow-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid-line {
+  stroke: #edf0f7;
+  stroke-width: 1;
+}
+
+.axis-label,
+.x-axis-label {
+  fill: #64728a;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.hover-band {
+  fill: transparent;
+  transition: fill 140ms ease;
+}
+
+.bar-group {
+  cursor: pointer;
+  outline: none;
+}
+
+.bar-group:hover .hover-band,
+.bar-group-active .hover-band {
+  fill: rgb(40 100 232 / 6%);
+}
+
+.bar-income {
+  fill: #16a34a;
+}
+
+.bar-expense {
+  fill: #e11d48;
+}
+
+.line-income {
+  stroke: #16a34a;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.line-expense {
+  stroke: #e11d48;
+  stroke-width: 2.6;
+  stroke-dasharray: 6 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dot-income {
+  fill: #16a34a;
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.dot-expense {
+  fill: #e11d48;
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 8px;
+  z-index: 5;
+  min-width: 195px;
+  padding: 10px 12px;
+  border: 1px solid #d5dceb;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 26px rgb(22 36 68 / 14%);
+  font-size: 12px;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.chart-tooltip > strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltip-net {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid #edf0f7;
+}
+
+.chart-skeleton {
+  display: flex;
+  height: 220px;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 16px;
+}
+
+.chart-skeleton span {
+  flex: 1;
+  height: 62%;
+  border-radius: 8px 8px 0 0;
+  background: #eef2fa;
+}
+
+.chart-skeleton span:nth-child(even) {
+  height: 85%;
+}
+
+.chart-empty,
+.chart-error {
+  display: grid;
+  min-height: 200px;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  color: #64728a;
+  font-size: 12.5px;
+}
+
+.chart-empty .material-symbols-outlined,
+.chart-error .material-symbols-outlined {
+  font-size: 28px;
+  color: #2864e8;
+}
+
+.chart-error .material-symbols-outlined,
+.chart-error {
+  color: #a43832;
+}
+
+.chart-error button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #e2a49f;
+  border-radius: 8px;
+  background: #fff;
+  color: #9e2f28;
+  cursor: pointer;
+  font: 700 12px 'Be Vietnam Pro', sans-serif;
+}
+
+.chart-table-wrap {
+  overflow-x: auto;
+}
+
+.chart-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-data-table th,
+.chart-data-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #edf0f7;
+  text-align: left;
+}
+
+.chart-data-table th {
+  color: #5b6880;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .comparison-strip {
+    grid-template-columns: 1fr;
+  }
+}

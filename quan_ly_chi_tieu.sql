@@ -18,13 +18,16 @@ USE quan_ly_chi_tieu;
 
 CREATE TABLE users (
     user_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
     full_name VARCHAR(100) NOT NULL,
     email VARCHAR(255) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
+    user_role VARCHAR(20) NOT NULL DEFAULT 'USER',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
+    CONSTRAINT uq_users_username UNIQUE (username),
     CONSTRAINT uq_users_email UNIQUE (email)
 );
 
@@ -38,6 +41,7 @@ CREATE TABLE wallets (
     wallet_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NOT NULL,
     wallet_name VARCHAR(100) NOT NULL,
+    wallet_type VARCHAR(30) NOT NULL DEFAULT 'CASH',
     balance DECIMAL(15,2) NOT NULL DEFAULT 0.00,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -91,7 +95,8 @@ CREATE TABLE categories (
 CREATE TABLE transactions (
     transaction_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     wallet_id BIGINT NOT NULL,
-    category_id BIGINT NOT NULL,
+    destination_wallet_id BIGINT NULL,
+    category_id BIGINT NULL,
     transaction_type VARCHAR(10) NOT NULL,
     amount DECIMAL(15,2) NOT NULL,
     transaction_date DATETIME NOT NULL,
@@ -104,18 +109,25 @@ CREATE TABLE transactions (
         FOREIGN KEY (wallet_id)
         REFERENCES wallets(wallet_id),
 
+    CONSTRAINT fk_transactions_dest_wallet
+        FOREIGN KEY (destination_wallet_id)
+        REFERENCES wallets(wallet_id),
+
     CONSTRAINT fk_transactions_categories
         FOREIGN KEY (category_id)
         REFERENCES categories(category_id),
 
     CONSTRAINT chk_transactions_type
-        CHECK (transaction_type IN ('INCOME', 'EXPENSE')),
+        CHECK (transaction_type IN ('INCOME', 'EXPENSE', 'TRANSFER')),
 
     CONSTRAINT chk_transactions_amount
         CHECK (amount > 0),
 
     INDEX idx_transactions_wallet_date
         (wallet_id, transaction_date),
+
+    INDEX idx_transactions_dest_wallet
+        (destination_wallet_id),
 
     INDEX idx_transactions_category
         (category_id),
@@ -137,6 +149,7 @@ CREATE TABLE budgets (
     budget_amount DECIMAL(15,2) NOT NULL,
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,

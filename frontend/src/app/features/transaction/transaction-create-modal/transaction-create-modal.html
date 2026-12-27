@@ -1,0 +1,194 @@
+<div class="modal-backdrop" (click)="onClose()">
+  <section
+    class="modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="create-tx-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-header">
+      <div>
+        <p class="modal-eyebrow">GHI CHÉP THU / CHI</p>
+        <h2 id="create-tx-modal-title">Thêm giao dịch mới</h2>
+      </div>
+      <button
+        type="button"
+        class="close-btn"
+        aria-label="Đóng hộp thoại thêm giao dịch"
+        (click)="onClose()"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </div>
+
+    <div class="type-switch" role="radiogroup" aria-label="Loại giao dịch">
+      <button
+        type="button"
+        role="radio"
+        class="type-tab"
+        [class.type-tab-expense]="selectedType() === 'EXPENSE'"
+        [attr.aria-checked]="selectedType() === 'EXPENSE'"
+        (click)="selectType('EXPENSE')"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">north_east</span>
+        <span>Chi tiêu</span>
+      </button>
+      <button
+        type="button"
+        role="radio"
+        class="type-tab"
+        [class.type-tab-income]="selectedType() === 'INCOME'"
+        [attr.aria-checked]="selectedType() === 'INCOME'"
+        (click)="selectType('INCOME')"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">south_west</span>
+        <span>Thu nhập</span>
+      </button>
+    </div>
+
+    @if (submitError()) {
+      <div class="form-alert" role="alert">
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <span>{{ submitError() }}</span>
+      </div>
+    }
+
+    <form class="modal-form" [formGroup]="createForm" (ngSubmit)="onSubmit()">
+      <div class="field-row">
+        <label class="field">
+          <span>Ví giao dịch</span>
+          <select
+            formControlName="walletId"
+            [attr.aria-invalid]="createForm.controls.walletId.touched && createForm.controls.walletId.invalid"
+            aria-describedby="create-wallet-error"
+          >
+            <option [ngValue]="null">-- Chọn ví --</option>
+            @for (wallet of activeWallets(); track wallet.walletId) {
+              <option [ngValue]="wallet.walletId">
+                {{ wallet.walletName }} ({{ wallet.balance | currencyVnd }})
+              </option>
+            }
+          </select>
+          @if (createForm.controls.walletId.touched && createForm.controls.walletId.invalid) {
+            <small id="create-wallet-error" class="field-error">Vui lòng chọn ví giao dịch.</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Danh mục ({{ selectedType() === 'EXPENSE' ? 'Chi tiêu' : 'Thu nhập' }})</span>
+          <select
+            formControlName="categoryId"
+            [attr.aria-invalid]="
+              createForm.controls.categoryId.touched && createForm.controls.categoryId.invalid
+            "
+            aria-describedby="create-category-error"
+          >
+            <option [ngValue]="null">-- Chọn danh mục --</option>
+            @for (category of filteredCategories(); track category.categoryId) {
+              <option [ngValue]="category.categoryId">{{ category.categoryName }}</option>
+            }
+          </select>
+          @if (createForm.controls.categoryId.touched && createForm.controls.categoryId.invalid) {
+            <small id="create-category-error" class="field-error">Vui lòng chọn danh mục phù hợp.</small>
+          }
+        </label>
+      </div>
+
+      @if (filteredCategories().length === 0) {
+        <div class="empty-category-hint">
+          <span>Chưa có danh mục {{ selectedType() === 'EXPENSE' ? 'Chi tiêu' : 'Thu nhập' }} hoạt động.</span>
+          <a routerLink="/categories" (click)="onClose()">Tạo danh mục ngay</a>
+        </div>
+      }
+
+      <label class="field">
+        <span>Số tiền (VND)</span>
+        <input
+          type="number"
+          min="1"
+          step="1000"
+          formControlName="amount"
+          placeholder="Ví dụ: 45000"
+          [attr.aria-invalid]="createForm.controls.amount.touched && createForm.controls.amount.invalid"
+          aria-describedby="create-amount-error"
+        />
+        @if (createForm.controls.amount.touched && createForm.controls.amount.invalid) {
+          <small id="create-amount-error" class="field-error">
+            Số tiền phải lớn hơn 0 và không vượt quá hạn mức hệ thống.
+          </small>
+        }
+      </label>
+
+      <div class="quick-amounts" aria-label="Chọn nhanh số tiền">
+        @for (preset of quickAmounts; track preset) {
+          <button
+            type="button"
+            class="quick-chip"
+            [class.quick-chip-active]="enteredAmount() === preset"
+            (click)="applyQuickAmount(preset)"
+          >
+            {{ preset | currencyVnd }}
+          </button>
+        }
+      </div>
+
+      @if (selectedWallet(); as wallet) {
+        <div
+          class="balance-preview"
+          [class.balance-preview-danger]="isInsufficientBalance()"
+          role="status"
+        >
+          <div>
+            <small>Số dư hiện tại</small>
+            <strong class="tabular">{{ wallet.balance | currencyVnd }}</strong>
+          </div>
+          <span class="material-symbols-outlined arrow-icon" aria-hidden="true">arrow_forward</span>
+          <div>
+            <small>Số dư dự kiến</small>
+            <strong class="tabular" [class.danger-text]="isInsufficientBalance()">
+              {{ (projectedBalance() ?? wallet.balance) | currencyVnd }}
+            </strong>
+          </div>
+        </div>
+        @if (isInsufficientBalance()) {
+          <p class="field-error" role="alert">Số dư ví không đủ cho khoản chi này.</p>
+        }
+      }
+
+      <div class="field-row">
+        <label class="field">
+          <span>Thời gian giao dịch</span>
+          <input type="datetime-local" formControlName="transactionDate" />
+        </label>
+
+        <label class="field">
+          <span>Ghi chú</span>
+          <input
+            type="text"
+            formControlName="note"
+            maxlength="500"
+            placeholder="Ví dụ: Ăn sáng, đổ xăng..."
+          />
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" (click)="onClose()">Hủy</button>
+        <button
+          type="submit"
+          class="primary-btn"
+          [class.primary-expense]="selectedType() === 'EXPENSE'"
+          [disabled]="isSubmitting() || isInsufficientBalance()"
+        >
+          {{
+            isSubmitting()
+              ? 'Đang lưu...'
+              : selectedType() === 'EXPENSE'
+                ? 'Lưu khoản chi'
+                : 'Lưu khoản thu'
+          }}
+        </button>
+      </div>
+    </form>
+  </section>
+</div>

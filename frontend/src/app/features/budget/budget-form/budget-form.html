@@ -1,0 +1,115 @@
+<div class="modal-backdrop" (click)="onRequestClose()">
+  <div
+    class="modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="budget-form-title"
+    (click)="$event.stopPropagation()"
+  >
+    <header class="modal-header">
+      <div>
+        <p class="modal-eyebrow">HẠN MỨC CHI TIÊU</p>
+        <h2 id="budget-form-title">
+          {{ isEditMode() ? 'Cập nhật ngân sách' : 'Thiết lập ngân sách mới' }}
+        </h2>
+      </div>
+      <button
+        type="button"
+        class="modal-close-btn"
+        aria-label="Đóng biểu mẫu"
+        (click)="onRequestClose()"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    @if (showDiscardConfirm()) {
+      <div class="discard-banner" role="alert">
+        <span>Bạn có thay đổi chưa lưu. Bạn muốn hủy bỏ hay tiếp tục chỉnh sửa?</span>
+        <div class="discard-actions">
+          <button type="button" class="btn-keep" (click)="onKeepEditing()">Tiếp tục sửa</button>
+          <button type="button" class="btn-discard" (click)="onConfirmDiscard()">Bỏ thay đổi</button>
+        </div>
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="form-error-banner" role="alert">
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <form class="budget-form-body" [formGroup]="form" (ngSubmit)="onSubmit()">
+      <label class="field-group">
+        <span>Danh mục chi tiêu</span>
+        <select formControlName="categoryId">
+          @if (expenseCategories().length === 0) {
+            <option [ngValue]="0">Chưa có danh mục chi tiêu khả dụng</option>
+          }
+          @for (cat of expenseCategories(); track cat.categoryId) {
+            <option [ngValue]="cat.categoryId">{{ cat.categoryName }}</option>
+          }
+        </select>
+        @if (form.controls.categoryId.touched && form.controls.categoryId.invalid) {
+          <small class="field-error">Vui lòng chọn danh mục chi tiêu hợp lệ.</small>
+        }
+      </label>
+
+      <div class="field-group">
+        <label for="budget-amount-input">Hạn mức ngân sách (VND)</label>
+        <input
+          id="budget-amount-input"
+          type="number"
+          min="1"
+          step="1000"
+          formControlName="budgetAmount"
+          placeholder="Nhập hạn mức tối đa..."
+        />
+        <div class="preset-row" aria-label="Gợi ý hạn mức nhanh">
+          @for (preset of amountPresets; track preset) {
+            <button type="button" class="preset-chip" (click)="onApplyPreset(preset)">
+              {{ preset | currencyVnd }}
+            </button>
+          }
+        </div>
+        @if (form.controls.budgetAmount.touched && form.controls.budgetAmount.errors) {
+          <small class="field-error">Hạn mức phải lớn hơn 0 và không vượt quá giới hạn cho phép.</small>
+        }
+      </div>
+
+      <div class="date-grid">
+        <label class="field-group">
+          <span>Từ ngày</span>
+          <input type="date" formControlName="startDate" />
+          @if (form.controls.startDate.touched && form.controls.startDate.invalid) {
+            <small class="field-error">Vui lòng chọn ngày bắt đầu.</small>
+          }
+        </label>
+
+        <label class="field-group">
+          <span>Đến ngày</span>
+          <input type="date" formControlName="endDate" />
+          @if (form.controls.endDate.touched && form.controls.endDate.invalid) {
+            <small class="field-error">Vui lòng chọn ngày kết thúc.</small>
+          }
+        </label>
+      </div>
+
+      @if (form.errors?.['invalidDateRange'] && (form.controls.endDate.touched || form.controls.startDate.touched)) {
+        <p class="field-error" role="alert">Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.</p>
+      }
+
+      <footer class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="onRequestClose()">Hủy</button>
+        <button
+          type="submit"
+          class="btn-primary"
+          [disabled]="isSubmitting() || expenseCategories().length === 0"
+        >
+          {{ isSubmitting() ? 'Đang lưu...' : isEditMode() ? 'Lưu thay đổi' : 'Tạo ngân sách' }}
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>

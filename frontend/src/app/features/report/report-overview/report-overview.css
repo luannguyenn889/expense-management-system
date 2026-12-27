@@ -1,0 +1,97 @@
+:host {
+  display: block;
+}
+
+.report-page {
+  display: grid;
+  gap: 20px;
+  color: #1b2435;
+}
+
+.report-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.report-eyebrow {
+  margin: 0 0 6px;
+  color: #6d28d9;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.05px;
+}
+
+.report-header h1 {
+  margin: 0;
+  font: 800 clamp(21px, 2.4vw, 28px) / 1.2 'Be Vietnam Pro', sans-serif;
+  letter-spacing: -0.6px;
+}
+
+.report-subtitle {
+  margin: 6px 0 0;
+  color: #5b6780;
+  font-size: 13px;
+}
+
+.report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.period-switch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #e4e8f1;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.period-btn {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #525f77;
+  cursor: pointer;
+  font: 600 12px 'Be Vietnam Pro', sans-serif;
+}
+
+.period-btn.active {
+  background: #2864e8;
+  color: #fff;
+}
+
+.filter-select {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid #dfe4ef;
+  border-radius: 9px;
+  background: #fff;
+  color: #5b6780;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.filter-select select {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #1b2435;
+  cursor: pointer;
+  font: 600 12.5px 'Be Vietnam Pro', sans-serif;
+}
+
+.report-charts-grid {
+  display: grid;
+  gap: 18px;
+}

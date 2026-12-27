@@ -1,0 +1,218 @@
+<section class="wallet-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">TỔNG QUAN TÀI CHÍNH</p>
+      <h1>Quản lý ví</h1>
+      <p class="page-description">Theo dõi các nguồn tiền của bạn ở một nơi.</p>
+    </div>
+    <a class="wallet-add-action" routerLink="/dashboard">
+      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+      Về trang chủ
+    </a>
+  </header>
+
+  @if (walletEditSuccessMessage()) {
+    <p class="wallet-success" role="status">
+      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+      {{ walletEditSuccessMessage() }}
+    </p>
+  }
+
+  <section class="balance-banner" aria-label="Tổng số dư hiện có">
+    <span class="balance-banner-icon material-symbols-outlined" aria-hidden="true">
+      account_balance_wallet
+    </span>
+    <div class="balance-banner-copy">
+      <span>Tổng số dư hiện có</span>
+      <strong>{{ totalBalance() | currencyVnd }}</strong>
+    </div>
+    <span class="balance-wallet-count">
+      <span aria-hidden="true"></span>
+      Đang quản lý {{ wallets().length }} ví
+    </span>
+  </section>
+
+  <div class="wallet-layout">
+    <section class="wallet-panel" aria-labelledby="wallet-list-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="wallet-list-title">Danh sách ví</h2>
+          <p>Quản lý trạng thái và số dư từng ví</p>
+        </div>
+        <span class="wallet-count">{{ wallets().length }}</span>
+      </div>
+      @if (isLoading()) {
+        <div class="loading-state" role="status">
+          <span class="loading-indicator" aria-hidden="true"></span>
+          <span>Đang tải danh sách ví...</span>
+        </div>
+      } @else if (errorMessage()) {
+        <div class="error-state" role="alert">
+          <p>{{ errorMessage() }}</p>
+          <button type="button" class="retry-button" (click)="loadWallets()">Thử lại</button>
+        </div>
+      } @else if (wallets().length === 0) {
+        <div class="empty-state">
+          <span class="empty-icon material-symbols-outlined" aria-hidden="true">
+            account_balance_wallet
+          </span>
+          <h3>Bạn chưa có ví nào</h3>
+          <p>Tạo ví đầu tiên để bắt đầu quản lý tài chính của mình.</p>
+        </div>
+      } @else {
+        <ul class="wallet-items">
+          @for (wallet of wallets(); track wallet.walletId) {
+            <li class="wallet-item">
+              <span class="wallet-icon material-symbols-outlined" aria-hidden="true">
+                {{ walletTypeIcon(wallet.walletType) }}
+              </span>
+              <div class="wallet-details">
+                <strong>{{ wallet.walletName }}</strong>
+                <span>
+                  {{ walletTypeLabel(wallet.walletType) }} ·
+                  {{ wallet.isActive === false ? 'Đã tạm ngưng' : 'Đang hoạt động' }}
+                </span>
+              </div>
+              <strong class="wallet-balance">{{ wallet.balance | currencyVnd }}</strong>
+              <div class="wallet-actions" [attr.aria-label]="'Thao tác với ' + wallet.walletName">
+                <button
+                  class="wallet-action-button"
+                  type="button"
+                  [attr.aria-label]="'Chỉnh sửa ' + wallet.walletName"
+                  (click)="openWalletEdit(wallet)"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                  <span>Chỉnh sửa</span>
+                </button>
+                <button
+                  class="wallet-action-button"
+                  type="button"
+                  [attr.aria-label]="
+                    (wallet.isActive === false ? 'Kích hoạt ' : 'Ngừng sử dụng ') + wallet.walletName
+                  "
+                  (click)="openWalletAction(wallet, wallet.isActive === false ? 'activate' : 'deactivate')"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">
+                    {{ wallet.isActive === false ? 'play_circle' : 'pause_circle' }}
+                  </span>
+                  <span>{{ wallet.isActive === false ? 'Kích hoạt' : 'Ngừng sử dụng' }}</span>
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <div class="wallet-side-column">
+      <app-wallet-create-form (walletCreated)="onWalletCreated()" />
+      <app-wallet-transfer-form [wallets]="wallets()" (transferCompleted)="onTransferCompleted()" />
+    </div>
+  </div>
+
+  @if (pendingWalletAction(); as pending) {
+    <div class="wallet-dialog-backdrop" (click)="closeWalletAction()">
+      <section
+        class="wallet-action-dialog"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-labelledby]="'wallet-action-title'"
+        (click)="$event.stopPropagation()"
+      >
+        <span
+          class="wallet-dialog-icon material-symbols-outlined"
+          aria-hidden="true"
+        >
+          {{ pending.action === 'activate' ? 'play_circle' : 'pause_circle' }}
+        </span>
+        <h2 id="wallet-action-title">
+          {{ pending.action === 'activate' ? 'Kích hoạt ví?' : 'Ngừng sử dụng ví?' }}
+        </h2>
+        <p class="wallet-dialog-wallet-name">{{ pending.wallet.walletName }}</p>
+        @if (pending.action === 'deactivate') {
+          <p>
+            Ví sẽ được chuyển sang trạng thái ngừng hoạt động. Số dư và lịch sử giao dịch vẫn được
+            giữ nguyên. Ví vẫn xuất hiện trong danh sách và có thể kích hoạt lại.
+          </p>
+        } @else {
+          <p>Ví sẽ được kích hoạt lại và có thể sử dụng trong các giao dịch.</p>
+        }
+        @if (walletActionError()) {
+          <p class="wallet-dialog-error" role="alert">{{ walletActionError() }}</p>
+        }
+        <div class="wallet-dialog-actions">
+          <button
+            class="wallet-dialog-close"
+            type="button"
+            [disabled]="isWalletActionLoading()"
+            (click)="closeWalletAction()"
+          >
+            Đóng
+          </button>
+          <button
+            class="wallet-dialog-confirm"
+            type="button"
+            [disabled]="isWalletActionLoading()"
+            (click)="confirmWalletAction()"
+          >
+            @if (isWalletActionLoading()) {
+              <span class="material-symbols-outlined" aria-hidden="true">progress_activity</span>
+              Đang xử lý...
+            } @else {
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ pending.action === 'activate' ? 'play_circle' : 'pause_circle' }}
+              </span>
+              {{ pending.action === 'activate' ? 'Kích hoạt' : 'Ngừng sử dụng' }}
+            }
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (editingWallet(); as editing) {
+    <div class="wallet-dialog-backdrop" (click)="closeWalletEdit()">
+      <section
+        class="wallet-action-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wallet-edit-title"
+        (click)="$event.stopPropagation()"
+      >
+        <span class="wallet-dialog-icon material-symbols-outlined" aria-hidden="true">edit</span>
+        <h2 id="wallet-edit-title">Chỉnh sửa thông tin ví</h2>
+        <p class="wallet-dialog-wallet-name">{{ editing.walletName }}</p>
+        @if (walletActionError()) {
+          <p class="wallet-dialog-error" role="alert">{{ walletActionError() }}</p>
+        }
+        <form class="wallet-edit-form" [formGroup]="walletEditForm" (ngSubmit)="saveWalletEdit()">
+          <label class="wallet-edit-field">
+            <span>Tên ví</span>
+            <input formControlName="walletName" maxlength="100" />
+            @if (
+              walletEditForm.controls.walletName.touched && walletEditForm.controls.walletName.invalid
+            ) {
+              <small>Tên ví không được để trống và tối đa 100 ký tự.</small>
+            }
+          </label>
+          <label class="wallet-edit-field">
+            <span>Loại ví</span>
+            <select formControlName="walletType">
+              <option value="BANK_ACCOUNT">Tài khoản ngân hàng</option>
+              <option value="CASH">Tiền mặt</option>
+              <option value="MOMO">MoMo</option>
+            </select>
+          </label>
+          <div class="wallet-dialog-actions">
+            <button type="button" [disabled]="isWalletActionLoading()" (click)="closeWalletEdit()">
+              Hủy
+            </button>
+            <button class="wallet-dialog-confirm" type="submit" [disabled]="isWalletActionLoading()">
+              {{ isWalletActionLoading() ? 'Đang lưu...' : 'Lưu thay đổi' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+</section>

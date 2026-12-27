@@ -1,0 +1,39 @@
+@if (!isOnAssistantPage()) {
+  <div class="ai-widget-root">
+    @if (isOpen()) {
+      <section
+        id="wealthwise-ai-drawer"
+        class="ai-widget-panel"
+        role="dialog"
+        aria-label="Trợ lý tài chính WealthWise AI"
+      >
+        <app-ai-chatbot
+          mode="widget"
+          (requestClose)="onClose()"
+          (requestExpand)="onExpandToPage()"
+        />
+      </section>
+    }
+
+    <button
+      type="button"
+      class="ai-fab-pill"
+      [class.ai-fab-pill-open]="isOpen()"
+      [attr.aria-expanded]="isOpen()"
+      aria-controls="wealthwise-ai-drawer"
+      (click)="onToggle()"
+    >
+      <span class="ai-fab-mascot" aria-hidden="true">
+        @if (isOpen()) {
+          <span class="material-symbols-outlined ai-fab-icon">close</span>
+        } @else {
+          <app-ai-mascot size="sm" mood="happy" />
+        }
+      </span>
+      <span class="ai-fab-label">{{ isOpen() ? 'Thu gọn trợ lý' : 'Hỏi trợ lý AI' }}</span>
+      @if (!isOpen() && messageCount() > 0) {
+        <span class="ai-fab-badge" aria-label="Có hội thoại đang mở">{{ messageCount() }}</span>
+      }
+    </button>
+  </div>
+}

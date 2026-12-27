@@ -1,0 +1,258 @@
+<article class="chart-card" aria-labelledby="cashflow-chart-title">
+  <header class="chart-header">
+    <div>
+      <h2 id="cashflow-chart-title">Biểu đồ thu chi theo thời gian</h2>
+      <p class="chart-subtitle">
+        {{ periodLabel() || 'So sánh dòng tiền thu và chi qua các kỳ' }}
+      </p>
+    </div>
+
+    <div class="chart-controls">
+      <div class="mode-switch" role="group" aria-label="Kiểu biểu đồ thu chi">
+        <button
+          type="button"
+          class="mode-btn"
+          [class.active]="chartType() === 'bar'"
+          [attr.aria-pressed]="chartType() === 'bar'"
+          (click)="onSetChartType('bar')"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>
+          <span>Cột</span>
+        </button>
+        <button
+          type="button"
+          class="mode-btn"
+          [class.active]="chartType() === 'line'"
+          [attr.aria-pressed]="chartType() === 'line'"
+          (click)="onSetChartType('line')"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">show_chart</span>
+          <span>Đường</span>
+        </button>
+      </div>
+
+      @if (points().length > 0 && !isLoading()) {
+        <button
+          type="button"
+          class="table-toggle-btn"
+          [attr.aria-expanded]="showDataTable()"
+          (click)="onToggleDataTable()"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">table_chart</span>
+          <span>{{ showDataTable() ? 'Ẩn bảng' : 'Bảng số' }}</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (comparison(); as cmp) {
+    <div class="comparison-strip" aria-label="So sánh kỳ hiện tại và kỳ trước">
+      <div class="cmp-item">
+        <span>Thu kỳ này vs trước</span>
+        <strong class="cmp-income">{{ cmp.currentIncome | currencyVnd }}</strong>
+        <small [class.delta-up]="cmp.incomeDifference >= 0" [class.delta-down]="cmp.incomeDifference < 0">
+          {{ formatChangePercent(cmp.incomeChangePercentage) }}
+        </small>
+      </div>
+      <div class="cmp-item">
+        <span>Chi kỳ này vs trước</span>
+        <strong class="cmp-expense">{{ cmp.currentExpense | currencyVnd }}</strong>
+        <small [class.delta-down]="cmp.expenseDifference > 0" [class.delta-up]="cmp.expenseDifference <= 0">
+          {{ formatChangePercent(cmp.expenseChangePercentage) }}
+        </small>
+      </div>
+      <div class="cmp-item">
+        <span>Chênh lệch ròng</span>
+        <strong [class.cmp-income]="cmp.currentNet >= 0" [class.cmp-expense]="cmp.currentNet < 0">
+          {{ cmp.currentNet | currencyVnd }}
+        </strong>
+        <small [class.delta-up]="cmp.netDifference >= 0" [class.delta-down]="cmp.netDifference < 0">
+          {{ formatChangePercent(cmp.netChangePercentage) }}
+        </small>
+      </div>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="chart-skeleton" role="status" aria-busy="true" aria-label="Đang tải biểu đồ thu chi">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="chart-error" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+      <span>{{ errorMessage() }}</span>
+      <button type="button" (click)="retry.emit()">Thử lại</button>
+    </div>
+  } @else if (!hasAnyData()) {
+    <div class="chart-empty">
+      <span class="material-symbols-outlined" aria-hidden="true">stacked_bar_chart</span>
+      <strong>Chưa có dữ liệu thu chi trong giai đoạn này</strong>
+      <p>Biểu đồ sẽ tự động hiển thị khi phát sinh giao dịch thu nhập hoặc chi tiêu.</p>
+    </div>
+  } @else {
+    <div class="chart-legend" aria-hidden="true">
+      <span class="legend-item">
+        <i class="legend-swatch swatch-income"></i>
+        Thu nhập
+      </span>
+      <span class="legend-item">
+        <i class="legend-swatch swatch-expense"></i>
+        Chi tiêu
+      </span>
+    </div>
+
+    <div class="chart-stage" (mouseleave)="onClearActivePoint()">
+      <svg
+        class="cashflow-svg"
+        viewBox="0 0 680 270"
+        role="img"
+        aria-label="Biểu đồ so sánh thu nhập và chi tiêu theo thời gian"
+      >
+        <!-- Trục Y & Lưới ngang -->
+        @for (tick of yTicks(); track tick.value) {
+          <line
+            x1="64"
+            [attr.y1]="tick.y"
+            x2="656"
+            [attr.y2]="tick.y"
+            class="grid-line"
+          />
+          <text x="56" [attr.y]="tick.y + 4" text-anchor="end" class="axis-label">
+            {{ tick.label }}
+          </text>
+        }
+
+        @if (chartType() === 'bar') {
+          @for (bar of bars(); track bar.label) {
+            <g
+              class="bar-group"
+              [class.bar-group-active]="activeIndex() === bar.index"
+              tabindex="0"
+              role="button"
+              [attr.aria-label]="
+                bar.label + ': Thu ' + (bar.income | currencyVnd) + ', Chi ' + (bar.expense | currencyVnd)
+              "
+              (mouseenter)="onActivatePoint(bar.index)"
+              (focus)="onActivatePoint(bar.index)"
+              (blur)="onClearActivePoint()"
+            >
+              <rect
+                [attr.x]="bar.groupX"
+                y="22"
+                [attr.width]="bar.groupWidth"
+                [attr.height]="plotHeight"
+                class="hover-band"
+                rx="6"
+              />
+              <rect
+                [attr.x]="bar.incomeBarX"
+                [attr.y]="bar.incomeBarY"
+                [attr.width]="bar.barWidth"
+                [attr.height]="bar.incomeBarHeight"
+                rx="4"
+                class="bar-income"
+              />
+              <rect
+                [attr.x]="bar.expenseBarX"
+                [attr.y]="bar.expenseBarY"
+                [attr.width]="bar.barWidth"
+                [attr.height]="bar.expenseBarHeight"
+                rx="4"
+                class="bar-expense"
+              />
+              <text [attr.x]="bar.centerX" y="252" text-anchor="middle" class="x-axis-label">
+                {{ bar.label }}
+              </text>
+            </g>
+          }
+        } @else {
+          <polyline class="line-income" fill="none" [attr.points]="incomePolylinePoints()" />
+          <polyline class="line-expense" fill="none" [attr.points]="expensePolylinePoints()" />
+
+          @for (bar of bars(); track bar.label) {
+            <g
+              class="bar-group"
+              [class.bar-group-active]="activeIndex() === bar.index"
+              tabindex="0"
+              role="button"
+              [attr.aria-label]="
+                bar.label + ': Thu ' + (bar.income | currencyVnd) + ', Chi ' + (bar.expense | currencyVnd)
+              "
+              (mouseenter)="onActivatePoint(bar.index)"
+              (focus)="onActivatePoint(bar.index)"
+              (blur)="onClearActivePoint()"
+            >
+              <rect
+                [attr.x]="bar.groupX"
+                y="22"
+                [attr.width]="bar.groupWidth"
+                [attr.height]="plotHeight"
+                class="hover-band"
+                rx="6"
+              />
+              <circle [attr.cx]="bar.centerX" [attr.cy]="bar.incomeBarY" r="5" class="dot-income" />
+              <rect
+                [attr.x]="bar.centerX - 4.5"
+                [attr.y]="bar.expenseBarY - 4.5"
+                width="9"
+                height="9"
+                rx="2"
+                class="dot-expense"
+              />
+              <text [attr.x]="bar.centerX" y="252" text-anchor="middle" class="x-axis-label">
+                {{ bar.label }}
+              </text>
+            </g>
+          }
+        }
+      </svg>
+
+      @if (activePoint(); as hovered) {
+        <div
+          class="chart-tooltip"
+          role="status"
+          [style.left.%]="tooltipLeftPercent()"
+        >
+          <strong>{{ hovered.label }}</strong>
+          <div class="tooltip-row">
+            <span>Thu nhập:</span>
+            <strong class="cmp-income">{{ hovered.income | currencyVnd }}</strong>
+          </div>
+          <div class="tooltip-row">
+            <span>Chi tiêu:</span>
+            <strong class="cmp-expense">{{ hovered.expense | currencyVnd }}</strong>
+          </div>
+          <div class="tooltip-row tooltip-net">
+            <span>Số dư ròng:</span>
+            <strong>{{ hovered.net | currencyVnd }}</strong>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (showDataTable()) {
+      <div class="chart-table-wrap">
+        <table class="chart-data-table">
+          <thead>
+            <tr>
+              <th>Kỳ</th>
+              <th>Thu nhập</th>
+              <th>Chi tiêu</th>
+              <th>Ròng</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (point of points(); track point.label) {
+              <tr>
+                <td>{{ point.label }}</td>
+                <td class="cmp-income">{{ point.income | currencyVnd }}</td>
+                <td class="cmp-expense">{{ point.expense | currencyVnd }}</td>
+                <td>{{ point.net | currencyVnd }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</article>
